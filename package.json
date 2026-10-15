@@ -1,0 +1,10 @@
+{
+  "name": "earnedfee",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node app/server.ts",
+    "test": "node --test test/*.test.ts"
+  }
+}
