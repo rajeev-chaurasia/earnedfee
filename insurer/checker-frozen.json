@@ -1,0 +1,21 @@
+{
+  "frozen_at": "2026-12-30T05:13:57+00:00",
+  "model": "gemini-3.8-flash",
+  "thinking": "medium, low after a cut-off answer",
+  "chats_scored": "the first locked chat of each customer request, 96 in all, because the budget does not cover all 264",
+  "pass_marks": {
+    "not_solved_among_billed_max": 0.1,
+    "solved_billed_min": 0.9,
+    "unclear_max": 0.15
+  },
+  "practice": "store and airline practice chats, and 17 insurer chats whose 8 requests are left out of the locked set",
+  "sha256": {
+    "src/engine.ts": "94b5ef1dfb459d32afca64cbc4f27c344232c9ff5560631c8929cbe6d434dc81",
+    "src/rules.ts": "77e9d1e30722226807b7aee793e0983a26ad69d1cdf8b533f45ff8d1eb4d26de",
+    "src/gemini.ts": "98618acb04023de55197c1da7af3caa74070b8f817b9f794815b9cd56d1fa24a",
+    "src/checker.ts": "c960e59c62c4b093f7530679b4fdffa9f533e8f7f9227b007d04adca18cbc15c",
+    "src/score.ts": "c62c4d98bbf165cf870cc16a7175e2ac6b2a6073f25fbc0ef45d342ec64ecfae",
+    "insurer/run.ts": "e2e615cbd68406c18eddf96d7f5937d9e238ceb6baa042f5bcb38681847e6bd7",
+    "insurer/read.ts": "99d55880b652188f9ded15d354c4afeea30dd41e00130c1859193e771bb64472"
+  }
+}

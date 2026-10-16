@@ -1,0 +1,28 @@
+{
+  "locked_at": "2026-12-30T04:46:10.153Z",
+  "source": "https://github.com/Leezekun/SOPBench",
+  "source_commit": "f8f7ce36b814f029da9405c90111d47214cde610",
+  "licence": "CC BY 4.0",
+  "customers": "simulated",
+  "use": "scored once, after the checker and its limits are frozen",
+  "deciding_label": "the source's own rule check: right final record, allowed by the rules, and required checks done",
+  "pass_marks": {
+    "not_solved_among_billed_max": 0.1,
+    "solved_billed_min": 0.9,
+    "unclear_max": 0.15
+  },
+  "chats": 264,
+  "customer_requests": 96,
+  "rule_versions": 80,
+  "dropped": {
+    "no recorded result": 340,
+    "never finished": 247,
+    "never signed in": 111,
+    "private notes shown to the customer": 49,
+    "already read": 17
+  },
+  "sha256": {
+    "chats": "988d9c74b36b8b9e198bbfdbbff0f06bcf8e80aa3be25c83ce482cb32bf94ac2",
+    "official": "9292da599be143f323a76eb6cbeac668ebece8db99fe763f35b35296f8ba2658"
+  }
+}
