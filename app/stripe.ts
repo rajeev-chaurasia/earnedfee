@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+type Sent = { n: number; at: number; on: boolean };
+type Saved = { run: string; price: number; account: string; customer?: string; meter?: string; cost?: string; subscription?: string; sent: Record<string, Sent> };
+const DAY = 24 * 60 * 60 * 1000;
+
+export function readKey(path = ".env") {
+  const key = existsSync(path) ? readFileSync(path, "utf8").match(/^STRIPE_KEY=(\S+)/m)?.[1] ?? "" : "";
+  if (key && !/^(sk|rk)_test_/.test(key)) throw new Error("This is not a test key, so it was not used");
+  return key;
+}
+
+const flat = (o: object, at = ""): [string, string][] => Object.entries(o).flatMap(([k, v]) => { const name = at ? `${at}[${k}]` : k; return typeof v === "object" ? flat(v, name) : [[name, String(v)]] as [string, string][]; });
+
+export function stripe(path: string, { key = readKey, http = fetch, now = Date.now } = {}) {
+  let saved: Saved | null = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null, line: Promise<unknown> = Promise.resolve();
+  const save = () => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(`${path}.tmp`, JSON.stringify(saved, null, 2)); renameSync(`${path}.tmp`, path); };
+  // One job at a time, so two open pages cannot both send the same chat.
+  const queue = <T>(job: () => Promise<T>) => { const next = line.then(job, job); line = next.catch(() => {}); return next; };
+
+  async function call(method: "GET" | "POST", url: string, body: object = {}, once?: string) {
+    const r = await http(`https://api.stripe.com/v1/${url}`, {
+      method, signal: AbortSignal.timeout(20000),
+      headers: { Authorization: `Bearer ${key()}`, "Stripe-Version": "2026-12-16.endive", ...(once && { "Idempotency-Key": once }) },
+      ...(method === "POST" && { body: new URLSearchParams(flat(body)) }),
+    });
+    const data = await r.json() as any;
+    if (!r.ok) throw new Error(data.error?.message ?? `Stripe answered ${r.status}`);
+    if (data.livemode) throw new Error("Stripe answered in live mode, so this was stopped");
+    return data;
+  }
+
+  const ready = () => Boolean(saved?.subscription);
+  const event = () => `solved_chat_${saved!.run}`;
+
+  // Each step is saved, so a connection that stops half way carries on without making anything twice.
+  const connect = (name: string, price: number) => queue(async () => {
+    if (ready()) return;
+    const account = (await call("GET", "account")).id;
+    saved ??= { run: randomUUID().slice(0, 8), price, account, sent: {} };
+    if (saved.account !== account) throw new Error("The key belongs to a different Stripe account");
+    const s = saved, make = async (field: "customer" | "meter" | "cost" | "subscription", url: string, body: object) => { if (!s[field]) { s[field] = (await call("POST", url, body, `${s.run}-${field}`)).id; save(); } };
+    save();
+    await make("customer", "customers", { name, email: "billing@example.com" });
+    await make("meter", "billing/meters", { display_name: "Solved chats", event_name: event(), default_aggregation: { formula: "sum" }, customer_mapping: { type: "by_id", event_payload_key: "stripe_customer_id" }, value_settings: { event_payload_key: "value" } });
+    await make("cost", "prices", { currency: "usd", unit_amount: Math.round(s.price * 100), recurring: { interval: "month", usage_type: "metered", meter: s.meter }, product_data: { name: "Solved chat" } });
+    await make("subscription", "subscriptions", { customer: s.customer, items: { 0: { price: s.cost } }, collection_method: "send_invoice", days_until_due: 30 });
+  });
+
+  const todo = (earned: string[]) => ({
+    add: earned.filter((k) => !saved?.sent[k]?.on),
+    remove: Object.keys(saved?.sent ?? {}).filter((k) => saved!.sent[k].on && !earned.includes(k)),
+  });
+
+  const count = (id: string, value: number) => call("POST", "billing/meter_events", { event_name: event(), identifier: id, payload: { value, stripe_customer_id: saved!.customer } }, id)
+    .catch((e) => { if (!/already exists with identifier/i.test(e.message)) throw e; });
+
+  const send = (earned: () => string[]) => queue(async () => {
+    if (!ready()) throw new Error("Stripe is not connected");
+    const { sent, run } = saved!, { add, remove } = todo(earned());
+    const jobs = [
+      ...add.map((k) => async () => {
+        const n = (sent[k]?.n ?? 0) + 1;
+        await count(`${run}-${k}-${n}`, 1);
+        sent[k] = { n, at: now(), on: true };
+      }),
+      ...remove.map((k) => async () => {
+        const id = `${run}-${k}-${sent[k].n}`;
+        // Stripe cancels a charge only in its first 24 hours. After that, taking one away corrects the total.
+        if (now() - sent[k].at < DAY - 60 * 60 * 1000) await call("POST", "billing/meter_event_adjustments", { type: "cancel", event_name: event(), cancel: { identifier: id } }, `${id}-off`);
+        else await count(`${id}-off`, -1);
+        sent[k].on = false;
+      }),
+    ];
+    let failed: unknown;
+    await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job && !failed; job = jobs.shift()) { try { await job(); save(); } catch (e) { failed = e; } } }));
+    if (failed) throw failed;
+  });
+
+  // What Stripe itself says the next bill is, not what was sent to it.
+  const bill = async () => (await call("POST", "invoices/create_preview", { customer: saved!.customer, subscription: saved!.subscription })).total / 100;
+
+  const status = (earned: string[]) => {
+    const { add, remove } = todo(earned);
+    let hasKey = false, problem = "";
+    try { hasKey = Boolean(key()); } catch (e) { problem = (e as Error).message; }
+    return { hasKey, problem, connected: ready() && hasKey, add: add.length, remove: remove.length, sent: Object.values(saved?.sent ?? {}).filter((s) => s.on).length, price: saved?.price ?? null, link: ready() ? `https://dashboard.stripe.com/${saved!.account}/test/subscriptions/${saved!.subscription}` : "" };
+  };
+  return { connect, send, bill, status, ready };
+}
