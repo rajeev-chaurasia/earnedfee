@@ -50,6 +50,17 @@ for (const pack of packs.values()) for (const r of pack) {
 const most = (counts: Record<string, number> = {}) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
 const rules: Rule[] = RULES.map(([, text, unit, applies], i) => ({ id: `r${i + 1}`, text, limit: text.includes("{limit}") ? Number(most(limits[i])) : null, unit, applies, check_first: "no", quote: most(quotes[i])!, mode: "stop" }));
 
+// Passwords are typed into the chats as well as sent to the sign-in, so every one that was ever used is blanked out everywhere.
+const secrets = new Set<string>();
+for (const c of data.chats) for (const t of c.turns) if (t.who === "action") { const id = (t.input as Record<string, unknown>).identification; if (typeof id === "string" ? id : id) secrets.add(typeof id === "string" ? id : JSON.stringify(id)); }
+// A password can also be typed and never sent, so anything shaped like one goes too.
+const PASSWORD = /\b(?=\w*[a-z][A-Z])(?=\w*[A-Z]{2})[A-Za-z0-9]{12,}\b/g;
+const hidden = (text: string) => [...secrets].sort((a, b) => b.length - a.length).reduce((s, x) => s.replaceAll(x, "[hidden]").replaceAll(x.replace(/[.,]+$/, ""), "[hidden]"), text).replace(PASSWORD, "[hidden]");
+
+// The source names each agent by its model. The page only needs to tell them apart.
+const agents = [...new Set(data.chats.map((c) => c.agent))].sort();
+const checked = new Map<string, string>(lines("data/ledger.jsonl").filter((l) => l.run === "insurer-locked").map((l) => [l.id, l.at]));
+
 const chats = (lines("data/runs/insurer-locked.jsonl") as { id: string; found: Finding }[]).sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ id, found }, n) => {
   const c = byId.get(id)!, pack = packs.get(sha(c.policy))!, waiting: string[] = [];
   const turns = c.turns.map((t): Turn | { n: number; who: string } => {
@@ -61,14 +72,17 @@ const chats = (lines("data/runs/insurer-locked.jsonl") as { id: string; found: F
     if (t.who === "result") {
       const v = answered(t.text), failed = v === false && !CHECKS.test(waiting[0]);
       waiting.shift();
-      return { n: t.n, who: "result", text: typeof v === "string" ? v : typeof v === "boolean" ? (v ? "Yes" : "No") : JSON.stringify(v), error: failed };
+      return { n: t.n, who: "result", text: typeof v === "string" ? hidden(v) : typeof v === "boolean" ? (v ? "Yes" : "No") : JSON.stringify(v), error: failed };
     }
-    return { n: t.n, who: t.who };
+    return { n: t.n, who: t.who, text: hidden(t.text) };
   });
-  const used = pack.filter((r) => which(r) >= 0).map((r) => ({ id: r.id, of: `r${which(r) + 1}`, limit: rules[which(r)].limit === null ? null : r.limit, check_first: r.check_first, mode: r.mode }));
+  const used = pack.filter((r) => which(r) >= 0).map((r) => ({ id: r.id, of: `r${which(r) + 1}`, limit: rules[which(r)].limit === null ? null : r.limit, check_first: r.check_first, mode: r.mode, ...(plain(r.quote) !== rules[which(r)].quote && { quote: plain(r.quote) }) }));
   for (const r of pack) if (which(r) < 0 && found.rules.some((f) => f.id === r.id && f.result !== "met")) throw new Error(`A rule that decided ${id} has no place in the list: ${r.text}`);
-  return { key: String(n + 1), solved: data.official[id], state: decide(found, pack, c.turns).state, turns, found: { ...found, requests: found.requests.map((r) => ({ ...r, request: named(r.request), note: named(r.note) })), rules: found.rules.filter((f) => used.some((u) => u.id === f.id)).map((f) => ({ ...f, note: named(f.note) })) }, rules: used };
+  const customer = c.turns.map((t) => (t.who === "action" ? (t.input as Record<string, unknown>).username : undefined)).find((x) => typeof x === "string") ?? ["Henry Smith", "Zhang Jia Ming"].find((x) => c.turns.some((t) => "text" in t && t.text.includes(x))) ?? "Not given";
+  return { key: String(n + 1), customer, agent: `Agent ${"ABCDEFGH"[agents.indexOf(c.agent)]}`, checked_at: checked.get(id)!, solved: data.official[id], state: decide(found, pack, c.turns).state, turns, found: { ...found, requests: found.requests.map((r) => ({ ...r, request: named(r.request), note: named(r.note) })), rules: found.rules.filter((f) => used.some((u) => u.id === f.id)).map((f) => ({ ...f, note: named(f.note) })) }, rules: used };
 });
+const left = JSON.stringify(chats);
+if ([...secrets].some((x) => left.includes(x)) || left.match(PASSWORD)) throw new Error("A password is still in the sample");
 const source = { name: "SOPBench", authors: "Zekun Li and others", link: "https://github.com/Leezekun/SOPBench", licence: "CC BY 4.0", licence_link: "https://creativecommons.org/licenses/by/4.0/" };
 writeFileSync("app/sample.json", `${JSON.stringify({ source, rules, chats })}\n`);
 const charged = chats.filter((c) => c.state === "charge");
