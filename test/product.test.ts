@@ -53,8 +53,17 @@ test("a chat keeps its own rulebook's limit until the company changes that rule"
   assert.deepEqual([...limits(edits)], [45]);
 });
 
-test("the sample holds no conversation text or passwords", () => {
-  const spoken = p.chats.flatMap((c) => c.turns).filter((t) => t.who === "customer" || t.who === "agent");
-  assert.equal(spoken.some((t) => "text" in t), false);
-  assert.equal(JSON.stringify(p.chats).includes("identification"), false);
+test("the sample holds no passwords", () => {
+  const text = JSON.stringify(p.chats);
+  assert.equal(text.includes('"identification"'), false);
+  assert.ok(text.includes("[hidden]"));
+  // One typed into a chat and never sent to the sign-in still has the shape of a password.
+  assert.equal(text.match(/\b(?=\w*[a-z][A-Z])(?=\w*[A-Z]{2})[A-Za-z0-9]{12,}\b/), null);
+});
+
+test("a chat can be flagged for review and unflagged", () => {
+  const s = run("flag", "3");
+  assert.deepEqual(s.flagged, ["3"]);
+  assert.deepEqual(run("flag", "3", s).flagged, []);
+  assert.throws(() => run("flag", "999"));
 });

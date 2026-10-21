@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 
 type Sent = { n: number; at: number; on: boolean };
-type Saved = { run: string; price: number; account: string; customer?: string; meter?: string; cost?: string; subscription?: string; sent: Record<string, Sent> };
+type Entry = { at: number; key: string; change: "added" | "removed" };
+type Saved = { off?: boolean; synced?: number; log?: Entry[]; run: string; price: number; account: string; customer?: string; meter?: string; cost?: string; subscription?: string; sent: Record<string, Sent> };
 const DAY = 24 * 60 * 60 * 1000;
 
 export function readKey(path = ".env") {
@@ -37,7 +38,7 @@ export function stripe(path: string, { key = readKey, http = fetch, now = Date.n
 
   // Each step is saved, so a connection that stops half way carries on without making anything twice.
   const connect = (name: string, price: number) => queue(async () => {
-    if (ready()) return;
+    if (ready()) { delete saved!.off; return save(); }
     const account = (await call("GET", "account")).id;
     saved ??= { run: randomUUID().slice(0, 8), price, account, sent: {} };
     if (saved.account !== account) throw new Error("The key belongs to a different Stripe account");
@@ -57,14 +58,20 @@ export function stripe(path: string, { key = readKey, http = fetch, now = Date.n
   const count = (id: string, value: number) => call("POST", "billing/meter_events", { event_name: event(), identifier: id, payload: { value, stripe_customer_id: saved!.customer } }, id)
     .catch((e) => { if (!/already exists with identifier/i.test(e.message)) throw e; });
 
-  const send = (earned: () => string[]) => queue(async () => {
-    if (!ready()) throw new Error("Stripe is not connected");
-    const { sent, run } = saved!, { add, remove } = todo(earned());
+  // Nothing in Stripe is changed. Charges stop being sent until it is connected again.
+  const disconnect = () => queue(async () => { if (saved) { saved.off = true; save(); } });
+
+  const send = (earned: () => string[], only?: string) => queue(async () => {
+    if (!ready() || saved!.off) throw new Error("Stripe is not connected");
+    const { sent, run } = saved!, all = todo(earned()), [add, remove] = [all.add, all.remove].map((keys) => keys.filter((k) => !only || k === only));
+    // Connections made before the log was kept start with what they sent.
+    const log = (saved!.log ??= Object.entries(sent).map(([key, s]) => ({ at: s.at, key, change: "added" as const })));
     const jobs = [
       ...add.map((k) => async () => {
         const n = (sent[k]?.n ?? 0) + 1;
         await count(`${run}-${k}-${n}`, 1);
         sent[k] = { n, at: now(), on: true };
+        log.push({ at: now(), key: k, change: "added" });
       }),
       ...remove.map((k) => async () => {
         const id = `${run}-${k}-${sent[k].n}`;
@@ -72,11 +79,13 @@ export function stripe(path: string, { key = readKey, http = fetch, now = Date.n
         if (now() - sent[k].at < DAY - 60 * 60 * 1000) await call("POST", "billing/meter_event_adjustments", { type: "cancel", event_name: event(), cancel: { identifier: id } }, `${id}-off`);
         else await count(`${id}-off`, -1);
         sent[k].on = false;
+        log.push({ at: now(), key: k, change: "removed" });
       }),
     ];
     let failed: unknown;
     await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job && !failed; job = jobs.shift()) { try { await job(); save(); } catch (e) { failed = e; } } }));
     if (failed) throw failed;
+    saved!.synced = now(); save();
   });
 
   // What Stripe itself says the next bill is, not what was sent to it.
@@ -86,7 +95,7 @@ export function stripe(path: string, { key = readKey, http = fetch, now = Date.n
     const { add, remove } = todo(earned);
     let hasKey = false, problem = "";
     try { hasKey = Boolean(key()); } catch (e) { problem = (e as Error).message; }
-    return { hasKey, problem, connected: ready() && hasKey, add: add.length, remove: remove.length, sent: Object.values(saved?.sent ?? {}).filter((s) => s.on).length, price: saved?.price ?? null, link: ready() ? `https://dashboard.stripe.com/${saved!.account}/test/subscriptions/${saved!.subscription}` : "" };
+    return { hasKey, problem, connected: ready() && hasKey && !saved!.off, add: add.length, remove: remove.length, sent: Object.keys(saved?.sent ?? {}).filter((k) => saved!.sent[k].on), synced: saved?.synced ?? Math.max(0, ...Object.values(saved?.sent ?? {}).map((s) => s.at)), log: (saved?.log ?? Object.entries(saved?.sent ?? {}).map(([key, s]) => ({ at: s.at, key, change: "added" }))).slice(-20).reverse(), price: saved?.price ?? null, link: ready() ? `https://dashboard.stripe.com/${saved!.account}/test/subscriptions/${saved!.subscription}` : "" };
   };
-  return { connect, send, bill, status, ready };
+  return { connect, disconnect, send, bill, status, ready };
 }

@@ -86,3 +86,19 @@ test("a key from another account cannot continue a half-made connection", async 
   f.account = "acct_2";
   await assert.rejects(s.connect("Store", 0.99), /different/);
 });
+
+test("one chat can be sent alone, and nothing is sent while disconnected", async () => {
+  const f = fake(), s = stripe(file(), { key, http: f.http }), all = () => ["1", "2", "3"];
+  await s.connect("Store", 0.99);
+  await s.send(all, "2");
+  assert.equal(await s.bill(), 0.99);
+  await s.send(all, "9");
+  assert.equal(await s.bill(), 0.99);
+  await s.disconnect();
+  await assert.rejects(s.send(all), /not connected/);
+  await s.connect("Store", 0.99);
+  await s.send(all); await s.send(() => ["1", "3"]);
+  assert.equal(await s.bill(), 1.98);
+  assert.equal(f.made.length, 4);
+  assert.deepEqual(s.status(all()).log.slice(0, 1).map((e) => [e.key, e.change]), [["2", "removed"]]);
+});
