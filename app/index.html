@@ -2,11 +2,24 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EarnedFee</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123b33'/><path d='M8 17l6 6 11-13' fill='none' stroke='%238fe0b8' stroke-width='4'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
+<aside class="side">
+  <a class="name" href="#charges"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M8 17l6 6 11-13"/></svg>EarnedFee</a>
+  <nav aria-label="Main">
+    <a href="#charges" data-icon="list">Charges</a>
+    <a href="#rules" data-icon="rules">Rules</a>
+    <a href="#connections" data-icon="plug">Connections</a>
+    <a href="#settings" data-icon="gear">Settings</a>
+  </nav>
+  <p>Sample data. The customers are simulated. <a href="#settings">Source</a></p>
+</aside>
 <header class="top">
-  <a class="name" href="#charges">EarnedFee</a>
-  <nav aria-label="Main"></nav>
-  <p><a class="link" href="#connections">Sample data</a></p>
+  <b data-icon="heart" data-tip="Sample company">Health insurer</b>
+  <label class="find" data-icon="search"><input id="search" type="search" placeholder="Search charges" aria-label="Search charges" autocomplete="off"></label>
+  <a class="avatar" href="#settings" aria-label="Settings" data-tip="Settings" data-icon="person"></a>
 </header>
 <main id="screen"></main>
 <script type="module" src="/app.js"></script>

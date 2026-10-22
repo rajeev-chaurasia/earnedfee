@@ -1,590 +1,495 @@
-const screen = document.getElementById("screen");
-const $ = (id) => document.getElementById(id);
+import { icon, requestIcon, ruleIcon, actionIcon, LOOKUP } from "./icons.js";
+
+const screen = document.getElementById("screen"), search = document.getElementById("search");
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const link = (href, cls, ...kids) => { const a = el("a", cls, ...kids); a.href = href; return a; };
 const button = (cls, onclick, ...kids) => Object.assign(el("button", cls, ...kids), { onclick });
-const fold = (title, ...kids) => { const d = el("details", "", el("summary", "", title)); d.append(...kids); return d; };
-const words = (s) => s.replace(/_\d+$/, "").replaceAll("_", " ");
-const sentence = (s) => s[0].toUpperCase() + s.slice(1);
+const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const words = (s) => s.replaceAll("_", " ");
 const parsed = (s) => { try { return JSON.parse(s); } catch { return null; } };
-const load = async (path) => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r.json(); };
-const send = async (path, body) => { const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(path); };
-const NOT_SAVED = "Not saved. Reopen the page and try again.";
-
-/* Text */
-
-// Bank codes such as keep_active read as words. Ids contain digits and are left alone.
-function value(v) {
-  if (v === true) return "Yes";
-  if (v === false) return "No";
-  if (Array.isArray(v) && v.every((x) => typeof x !== "object")) return v.join(", ");
-  if (typeof v === "object") return JSON.stringify(v);
-  return /^[a-z]+(_[a-z]+)+$/.test(v) ? sentence(words(v)) : String(v);
-}
-
-const inline = (s) => s.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? el("strong", "", part) : part));
-
-// Covers only what the chats and rules contain: headings, lists, tables, bold and paragraphs.
-function formatted(text) {
-  const out = el("div", "md");
-  let block = null, kind = "";
-  const open = (k, make) => { if (kind !== k) { block = make(); kind = k; } return block; };
-  for (const line of text.split("\n")) {
-    const t = line.trim();
-    const head = t.match(/^#{1,6}\s+(.*)/), item = t.match(/^([-*•]|\d+[.)])\s+(.*)/);
-    if (!t) { if (kind !== "ul" && kind !== "ol") kind = ""; }
-    else if (head) { out.append(el("h3", "", ...inline(head[1]))); kind = ""; }
-    else if (item) {
-      const k = /\d/.test(item[1]) ? "ol" : "ul";
-      const list = open(k, () => { const l = el(k); if (k === "ol") l.start = parseInt(item[1]); out.append(l); return l; });
-      list.append(el("li", "", ...inline(item[2])));
-    } else if (t.startsWith("|")) {
-      if (/^[|\s:-]+$/.test(t)) continue;
-      const first = kind !== "table";
-      const table = open("table", () => { const b = el("table"); out.append(el("div", "wide", b)); return b; });
-      table.append(el("tr", "", ...t.replace(/^\||\|$/g, "").split("|").map((c) => el(first ? "th" : "td", "", ...inline(c.trim())))));
-    } else {
-      const fresh = kind !== "p";
-      const p = open("p", () => { const q = el("p"); out.append(q); return q; });
-      if (!fresh) p.append(el("br"));
-      p.append(...inline(t));
-    }
-  }
-  return out;
-}
-
-/* Pictures */
-
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const PATHS = {
-  person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6",
-  agent: "M5 8h14v11H5zM12 8V4M9.500 12.500v2M14.500 12.500v2",
-  search: "M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13M15.500 15.500 20 20",
-  swap: "M4 8h14l-4-4M20 16H6l4 4",
-  back: "M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3",
-  cancel: "M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17M9 9l6 6M15 9l-6 6",
-  pin: "M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11M12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600",
-  card: "M3 6h18v12H3zM3 10h18M6.500 14.500h4",
-  plane: "M21 4c-1-1-2.500-.5-3.500.5L14 8 5 5.500 3.500 7l7 4L7 14.500 4.500 14 3 15.500l3.500 2L8.500 21l1.500-1.500-.5-2.500L13 13.500l4 7 1.500-1.500L16 10l3.500-3.500C20.500 5.500 22 5 21 4",
-  bag: "M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0",
-  money: "M12 3v18M16.500 7.500c-1-1.500-2.500-2-4.500-2-2.500 0-4.300 1.200-4.300 3.200 0 4.300 9 2.300 9 6.600 0 2-2 3.200-4.700 3.200-2.200 0-4-.7-5-2.500",
-  paper: "M6 3h9l4 4v14H6zM9 11h7M9 15h7",
-  lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
-  pencil: "M4 20l1-4L16 5l3 3L8 19z",
-  bubble: "M4 5h16v11H11l-4 4v-4H4z",
-  records: "M5 6c0-1.700 3-3 7-3s7 1.300 7 3-3 3-7 3-7-1.300-7-3M5 6v12c0 1.700 3 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3 3 7 3s7-1.300 7-3",
-  check: "M5 12.500l4.500 4.500L19 7.500",
-  cross: "M6 6l12 12M18 6 6 18",
-  calendar: "M4 6h16v14H4zM4 10h16M8 3.500v4M16 3.500v4",
-  shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
-  play: "M8 5l11 7-11 7z",
-  pause: "M8 5v14M16 5v14",
-};
-function icon(name) {
-  const make = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  const s = make("svg", { viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" });
-  s.append(make("path", { d: PATHS[name] }));
-  return s;
-}
-
-const KINDS = [
-  [/\b(cancel|close|deny)/, "cancel"], [/\b(exchange|swap|replace)/, "swap"], [/\b(return|refund)/, "back"], [/\b(address|shipping|deliver)/, "pin"],
-  [/\b(flights?|cabin|reservations?|passengers?|bag|bags|baggages?)\b/, "plane"], [/\b(freeze|unfreeze|pin|fraud)\b/, "lock"], [/\b(dispute|report|apply|application|referral|file)\b/, "paper"],
-  [/\b(appointments?|schedule|reschedule)\b/, "calendar"], [/\b(claims?|appeal)\b/, "paper"], [/\bproviders?\b/, "person"], [/\bsign(ed)? in\b/, "lock"],
-  [/\b(credit limit|cards?)\b/, "card"], [/\b(credit|cash|pay|payment|paid|fee|transfer|balances?|deposit|rewards?|interest)\b/, "money"], [/\b(change|modify|update|switch)/, "pencil"],
-];
-// The first words say what is being done. The rest often names a refund or an address in passing.
-function kind(text, other) {
-  const t = text.toLowerCase(), find = (s) => KINDS.find(([pattern]) => pattern.test(s))?.[1];
-  return icon(find(t.split(" ").slice(0, 5).join(" ")) ?? find(t) ?? other);
-}
-
-// One charge. It stands when paid, falls when removed and is a ring while it waits.
-const glyph = (state) => el("i", `mk ${STATES[state][0]}`);
-
-// Browsers stop drawing a covered window, so a timer sets the final amount and a half-counted total is never left behind.
-function count(node, ms, during, after) {
-  const start = performance.now(), run = (node.run = {});
-  const tick = (now) => {
-    if (node.run !== run || !node.isConnected) return;
-    node.textContent = during(Math.max(0, now - start));
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  setTimeout(() => { if (node.run === run) { node.run = null; after(); } }, ms);
-}
-
-async function swap(...nodes) {
-  if (calm.matches || !document.startViewTransition || !screen.firstChild) return screen.replaceChildren(...nodes);
-  const change = document.startViewTransition(() => screen.replaceChildren(...nodes));
-  change.ready.catch(() => {});
-  // A covered window holds the change back for seconds, so give up on the motion and show the page.
-  const late = setTimeout(() => change.skipTransition(), 300);
-  await change.updateCallbackDone;
-  clearTimeout(late);
-}
-
-/* A chat beside its records */
-
-const LOOKUP = /^(sign_(in|out)$|check_(username|provider|claim)$|get|list|lookup|find|search|calculate|unlock|log_verification|shell$|KB_search$)/;
-function describe(action) {
-  const byCustomer = action.name.startsWith("customer_device:");
-  let name = action.name.replace("customer_device:", ""), input = action.input;
-  const inner = input.agent_tool_name ?? input.discoverable_tool_name;
-  if (inner) {
-    input = typeof input.arguments === "string" ? parsed(input.arguments) ?? { details: input.arguments } : input.arguments ?? {};
-    if (name.startsWith("give_")) name = `offer: ${inner}`;
-    else if (name.startsWith("unlock_")) name = `unlock ${inner}`;
-    else name = inner;
-  }
-  return { n: action.n, name, input, byCustomer, lookup: LOOKUP.test(name) };
-}
-
-const at = (node, ...turns) => { node.dataset.n = turns.filter(Boolean).join(" "); return node; };
-
-function done({ n, name, input, byCustomer }, result) {
-  const title = `${byCustomer ? "Customer: " : ""}${words(name)}`;
-  const box = fold(sentence(title), el("dl", "", ...Object.entries(input).flatMap(([k, v]) => [el("dt", "", sentence(words(k))), el("dd", "", value(v))])), ...(result ? [parsed(result.text) instanceof Object ? fold("Full record", el("div", "raw", result.text)) : el("div", "raw", result.text)] : []));
-  box.className = result?.error ? "act failed" : "act";
-  box.firstChild.prepend(kind(words(name), "pencil"));
-  box.firstChild.append(result?.error ? el("em", "", "Failed") : "");
-  return at(box, n, result?.n);
-}
-
-function lookups(group) {
-  const d = fold(String(group.length), ...group.map(([a, r]) => at(el("div", "", el("h3", "", sentence(words(a.name))), el("p", "", Object.values(a.input).map(value).join(", ")), el("div", "raw", r?.text ?? "")), a.n, r?.n)));
-  d.className = "look";
-  d.firstChild.prepend(icon("search"));
-  d.firstChild.setAttribute("aria-label", plural(group.length, "look-up"));
-  return d;
-}
-
-function records(steps) {
-  const cell = el("div", "record");
-  let group = [];
-  const flush = () => { if (group.length) cell.append(lookups(group)); group = []; };
-  for (const [a, r] of steps) {
-    if (a.lookup) group.push([a, r]);
-    else { flush(); cell.append(done(a, r)); }
-  }
-  flush();
-  return cell;
-}
-
-function message(t) {
-  // Some agents wrap their reply in JSON.
-  const box = at(el("article", `said ${t.who}`, icon(t.who === "customer" ? "person" : "agent"), formatted(parsed(t.text)?.message ?? t.text)), t.n);
-  box.setAttribute("aria-label", t.who === "customer" ? "Customer" : "AI agent");
-  const more = button("link", () => { more.textContent = box.classList.toggle("open") ? "Less" : "More"; hold(); }, "More");
-  more.hidden = true;
-  box.append(more);
-  return box;
-}
-
-// Records sit beside the message that came after them, so a claim can be read next to its proof.
-function talk(turns) {
-  const box = el("div"), pairs = [];
-  box.id = "talk"; box.tabIndex = 0; box.setAttribute("aria-label", "Chat and records");
-  let steps = [], waiting = [];
-  const pair = (...cells) => pairs.push(el("div", "pair", ...cells, ...(steps.length ? [records(steps)] : [])));
-  for (const t of turns) {
-    if (t.who === "action") { const s = [describe(t), null]; steps.push(s); waiting.push(s); }
-    else if (t.who === "result") { const s = waiting.shift(); if (s) s[1] = t; }
-    else { pair(message(t)); steps = []; waiting = []; }
-  }
-  if (steps.length) pair();
-  // Opening a record changes how tall its cell is.
-  box.addEventListener("toggle", hold, true);
-  box.append(...pairs);
-  return box;
-}
-
-// The whole chat as one line: talk above, records below. Squares are things that were done.
-function strip(turns) {
-  const marks = turns.filter((t) => t.who !== "result").map((t, i) => {
-    const a = t.who === "action" ? describe(t) : null;
-    const m = at(button(a ? (a.lookup ? "peek" : "deed") : t.who, () => { stop(); show(m, true); }), t.n);
-    m.style.setProperty("--i", i);
-    m.setAttribute("aria-label", a ? sentence(words(a.name)) : t.who === "customer" ? "Customer" : "AI agent");
-    m.title = m.getAttribute("aria-label");
-    if (!a || a.lookup) m.tabIndex = -1;
-    return m;
-  });
-  const show = (m, open) => reveal($("talk").querySelector(`[data-n~="${m.dataset.n}"]`), open);
-  const stops = marks.filter((m) => !m.classList.contains("peek"));
-  let timer = 0, next = 0;
-  const player = button("player", () => (timer ? stop() : start()), icon("play"), "Play");
-  const label = (name, text) => player.replaceChildren(icon(name), text);
-  const stop = () => { clearInterval(timer); timer = 0; label("play", "Play"); };
-  const step = () => { if (!player.isConnected || next >= stops.length) { stop(); next = 0; return; } show(stops[next++]); };
-  const start = () => { label("pause", "Pause"); timer = setInterval(step, Math.min(900, Math.max(300, 15000 / stops.length))); step(); };
-  const full = button("link", () => {
-    const on = $("talk").classList.toggle("full");
-    full.textContent = on ? "Less text" : "Full text";
-    for (const d of $("talk").querySelectorAll(".act")) d.open = on;
-    hold();
-  }, "Full text");
-  return el("div", "strip", player, el("div", "line", ...marks), ...(marks.some((m) => m.className === "deed") ? [] : [el("b", "no", "Nothing done")]), full);
-}
-
-// The shorter side stays in view while the longer one scrolls. A cell taller than the window is held by its end, so all of it can be read.
-function hold() {
-  const box = $("talk");
-  box.classList.add("hold");
-  for (const cell of box.querySelectorAll(".said")) if (!cell.classList.contains("open") && !box.classList.contains("full")) { const text = cell.querySelector(".md"); cell.lastChild.hidden = text.scrollHeight <= text.clientHeight + 2; }
-  for (const cell of box.querySelectorAll(".said,.record")) cell.style.top = `${Math.min(8, box.clientHeight - cell.offsetHeight)}px`;
-}
-
-function reveal(node, open) {
-  const box = $("talk");
-  for (const old of screen.querySelectorAll(".now")) old.classList.remove("now");
-  node.classList.add("now");
-  for (const n of node.dataset.n.split(" ")) screen.querySelector(`.line [data-n="${n}"]`)?.classList.add("now");
-  const inside = node.closest(".record>details");
-  if (inside && (open || inside !== node)) inside.open = true;
-  // Held cells report where they are held, not where they belong.
-  box.classList.remove("hold");
-  const scroller = getComputedStyle(box).overflowY === "auto" ? box : document.scrollingElement;
-  const by = node.getBoundingClientRect().top - (scroller === box ? box.getBoundingClientRect().top + 24 : 130);
-  hold();
-  scroller.scrollBy({ top: by, behavior: calm.matches ? "instant" : "smooth" });
-}
-
-function dock(question, options, choose, back, next) {
-  const answers = el("div", "answers", ...options.map(([id, cls, text], i) => {
-    const b = button(cls, () => choose(id), text, el("small", "", String(i + 1)));
-    b.dataset.a = id;
-    return b;
-  }));
-  answers.setAttribute("role", "group"); answers.setAttribute("aria-label", "Your answer");
-  const state = el("span"), b = button("", back, "Back"), n = button("", next, "Next");
-  state.id = "state"; state.setAttribute("role", "status"); b.id = "back"; n.id = "next"; b.disabled = !back; n.disabled = !next;
-  return el("footer", "dock", question, answers, el("div", "move", state, b, n));
-}
-const press = (id) => { for (const b of document.querySelectorAll("[data-a]")) b.setAttribute("aria-pressed", String(b.dataset.a === id)); };
-const say = (text, bad = false) => { $("state").textContent = text; $("state").classList.toggle("bad", bad); };
-
-/* The product */
-
-const STATES = { charge: ["yes", "Earned"], skip: ["no", "Blocked"], ask: ["ask", "To decide"] };
-const LINKS = { chats: ["bubble", "Support chats", "What was said and done"], records: ["records", "Company records", "What really changed"], stripe: ["card", "Stripe", "Gets earned charges only"] };
-const MODES = { stop: "Don't charge", ask: "Ask me", off: "Ignore" };
-const TABS = [["charges", "Charges"], ["decide", "To decide"], ["rules", "Rules"], ["connections", "Connections"]];
-const OUTCOMES = { done: ["yes", "Done", "check"], correctly_refused: ["yes", "Rightly refused", "shield"], not_done: ["no", "Never done", "cross"], wrong: ["no", "Done wrong", "cross"], cannot_tell: ["ask", "Not clear", "search"] };
-const ORDER = ["ask", "skip", "charge"];
-let shop = null, filter = "all", query = "", queue = [];
-const cache = new Map();
 const cents = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-const post = async (path, body) => { const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(path); return r.json(); };
-const tryRules = async (edits) => { const k = JSON.stringify(edits); if (!cache.has(k)) cache.set(k, await post("/try", edits)); return cache.get(k); };
-const visit = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
-const tally = (list, s) => list.filter((v) => v.state === s).length;
-async function change(type, value) {
-  try { shop.state = await post("/change", { type, value }); return true; } catch { alertBar("Not saved. Reload the page and try again."); return false; }
-}
-function alertBar(text) { document.querySelector(".alert")?.remove(); const p = el("p", "alert", text); p.setAttribute("role", "alert"); screen.prepend(p); }
-async function money(path, method = "GET") {
-  const r = await fetch(`/stripe${path}`, { method }), data = await r.json();
-  if (!r.ok) throw new Error(data.error);
+const when = (t) => (t ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "Never");
+
+const STATES = { charge: ["earned", "Earned", "check"], skip: ["blocked", "Blocked", "cross"], ask: ["decide", "To decide", "ask"] };
+const RESULTS = { met: ["earned", "Kept", "check"], broken: ["blocked", "Broken", "cross"], cannot_tell: ["decide", "Unclear", "ask"] };
+const OUTCOMES = { done: ["earned", "Done", "check"], correctly_refused: ["earned", "Rightly refused", "check"], not_done: ["blocked", "Not done", "cross"], wrong: ["blocked", "Done wrong", "cross"], cannot_tell: ["decide", "Unclear", "ask"] };
+const MODES = { stop: "Don't charge", ask: "Ask a person", off: "Ignore this rule" };
+const WRONG = ["wrongly", "Wrongly charged", "alert"];
+const COLUMNS = [["Request", "c-ask"], ["Customer", "c-who"], ["AI", "c-agent"], ["Status", "c-st"], ["Reason", "c-why"], ["Date", "c-date"], ["Amount", "c-sum num"]];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+let shop = null, filter = "all", cause = "";
+const cache = new Map();
+const chat = (key) => shop.chats[key - 1];
+const sign = ([tone, name, pic], text = name) => el("span", `st ${tone}`, el("i", "dot", icon(pic)), text);
+const status = (state, text) => sign(STATES[state], text);
+const isWrong = (v) => v.state === "charge" && shop.tested.wrong.includes(v.key);
+const verdict = (v) => sign(isWrong(v) ? WRONG : STATES[v.state]);
+const day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const tile = (pic, cls = "") => el("i", `tile ${cls}`, icon(pic));
+const tipped = (text, node) => { node.dataset.tip = text; node.setAttribute("aria-label", text); if (!node.matches("a,button")) node.setAttribute("role", "img"); return node; };
+const hint = (text, node) => { node.dataset.tip = text; return node; };
+const agentTile = (name) => tipped(name, el("i", `tile agent ${name.slice(-1).toLowerCase()}`, name.slice(-1)));
+const withIcon = (pic, node) => { node.prepend(icon(pic)); return node; };
+// The request that decided the charge: the first one that failed, or else the first.
+const mainRequest = (key) => { const all = chat(key).requests; return sentence((all.find((r) => ["not_done", "wrong"].includes(r.outcome)) ?? all[0])?.request ?? "No request found"); };
+const warn = (text) => { screen.querySelector(".alert")?.remove(); const p = el("p", "alert", icon("alert"), text); p.setAttribute("role", "alert"); screen.prepend(p); };
+
+/* Server */
+
+async function ask(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error ?? path);
   return data;
 }
-// Runs a Stripe job from a button and says plainly when Stripe refuses it.
-const pressed = (b, path, then) => async () => {
-  b.disabled = true;
-  try { await money(path, "POST"); then(); } catch (e) { b.disabled = false; alertBar(`Stripe: ${e.message}`); }
+const tryRules = async (edits) => { const k = JSON.stringify(edits); if (!cache.has(k)) cache.set(k, await ask("/try", edits)); return cache.get(k); };
+// A person's own decision stands, whatever the rules say.
+const settled = (list) => list.map((v) => { const mine = shop.state.decided[v.key]; return mine ? { ...v, state: mine, why: "Decided by a person" } : { ...v, why: sentence(v.why) }; });
+const judged = async () => settled(await tryRules(shop.state.rules));
+async function change(type, value) {
+  try { shop.state = await ask("/change", { type, value }); return true; } catch { warn("Not saved. Reload the page and try again."); return false; }
+}
+const job = (cls, text, path, then) => {
+  const b = button(cls, async () => { b.disabled = true; try { await ask(path, {}); await then(); } catch (e) { b.disabled = false; warn(`Stripe: ${e.message}`); } }, text);
+  return b;
 };
-const judged = async () => (await tryRules(shop.state.rules)).map((v) => ({ ...v, state: shop.state.decided[v.key] ?? v.state, why: shop.state.decided[v.key] ? "Decided by you" : sentence(v.why) }));
+
+/* Charges */
+
+const head = () => el("thead", "", el("tr", "", ...COLUMNS.map(([name, cls]) => { const th = el("th", cls, name); th.scope = "col"; return th; })));
+const cell = (i, ...kids) => el("td", COLUMNS[i][1], ...kids);
+const bones = () => el("table", "ledger", head(), el("tbody", "", ...Array.from({ length: 12 }, () => el("tr", "", ...COLUMNS.map((_, i) => cell(i, el("span", "bone")))))));
+
+function line(v) {
+  const c = chat(v.key), text = mainRequest(v.key), open = link(`#chat/${v.key}`, "", text), why = cell(4, isWrong(v) ? "Rules kept, not solved" : v.why);
+  if (text.length > 34) open.dataset.tip = text;
+  if (v.why.length > 34) why.dataset.tip = v.why;
+  const tr = el("tr", "", cell(0, el("div", "", tile(requestIcon(text)), open, ...(c.requests.length > 1 ? [el("small", "", `+${c.requests.length - 1}`)] : []))), cell(1, c.customer), cell(2, agentTile(c.agent)), cell(3, verdict(v)), why, cell(5, day(c.checked_at)), cell(6, cents(v.state === "charge" ? shop.state.price : 0)));
+  tr.lastChild.classList.toggle("none", v.state !== "charge");
+  
+  tr.children[5].dataset.tip = `Checked ${when(c.checked_at)}`;
+  tr.dataset.share = shareOf(v);
+  tr.onclick = (e) => { if (e.target !== open) open.click(); };
+  return tr;
+}
+
+// Rows are added a page at a time, so a long month opens as fast as a short one.
+const PAGE = 50;
+function ledger(list) {
+  const body = el("tbody"), more = button("more-rows", () => add(), icon("down"), ""), box = el("div", "", el("table", "ledger", head(), body), more);
+  const add = () => {
+    const at = body.children.length, left = list.length - at - PAGE;
+    body.append(...list.slice(at, at + PAGE).map(line));
+    more.lastChild.textContent = `${Math.min(left, PAGE)} more of ${list.length.toLocaleString("en-US")}`; more.hidden = left <= 0;
+  };
+  more.append(new Text()); add();
+  return box;
+}
+// The chats as shares of one bar, so it stays the same size however many there are.
+const SHARES = { right: ["charge", "Earned"], wrong: ["wrong", "Wrongly charged"], ask: ["ask", "To decide"], skip: ["skip", "Blocked"] };
+const shareOf = (v) => (v.state !== "charge" ? v.state : isWrong(v) ? "wrong" : "right");
+function split() {
+  const parts = Object.fromEntries(Object.keys(SHARES).map((s) => [s, el("i", `part ${s}`, el("span"))])), box = el("div", "split-bar", ...Object.values(parts));
+  box.set = (list) => {
+    for (const [s, part] of Object.entries(parts)) {
+      const n = list.filter((v) => shareOf(v) === s).length, share = `${Math.round(100 * n / list.length)}%`;
+      part.style.flexGrow = n; part.classList.toggle("zero", n === 0);
+      part.firstChild.textContent = n / list.length > 0.06 ? share : "";
+      part.dataset.tip = `${SHARES[s][1]}: ${n.toLocaleString("en-US")}, ${share}`;
+    }
+  };
+  return box;
+}
+// Where the money goes: every chat meets the check, then its share runs on to Stripe or stops. Widths are shares, so the size never changes.
+const OUTS = { right: ["check", "Earned", "card", "Goes on the Stripe bill"], wrong: ["alert", "Wrongly charged", "card", "On the Stripe bill, but not solved"], ask: ["ask", "To decide", "person", "Waits for a person"], skip: ["cross", "Blocked", "", ""] };
+const NS = "http://www.w3.org/2000/svg";
+function stream(list, price, pick) {
+  const count = Object.fromEntries(Object.keys(OUTS).map((s) => [s, list.filter((v) => shareOf(v) === s).length])), svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  const outs = Object.entries(OUTS).map(([s, [pic, name, to, why]]) => {
+    const n = count[s], b = button(`out ${s}`, () => pick(s), el("i", "dot", icon(pic)), el("b", "", n.toLocaleString("en-US")), el("span", "", name), el("span", "mono", cents(n * price)), el("i", "to", ...(to ? [icon(to)] : [])));
+    b.dataset.tip = `${Math.round(100 * n / list.length)}% of chats. ${why || "Stays off the bill"}`;
+    b.style.flexGrow = n / list.length;
+    b.onpointerenter = b.onfocus = () => box.light(s);
+    b.onpointerleave = b.onblur = () => box.light();
+    return b;
+  });
+  const gate = tipped(`Checked against ${shop.rules.length} rules`, link("#rules", "gate2", icon("shield")));
+  const pipes = el("div", "pipes", svg, gate), side = el("div", "outs", ...outs);
+  const box = el("div", "stream", hint(`${list.length.toLocaleString("en-US")} chats handled by AI agents, ${cents(price)} each`, el("div", "from", icon("agent"), el("b", "", list.length.toLocaleString("en-US")), el("span", "", "AI chats"))), pipes, side);
+  side.setAttribute("role", "group"); side.setAttribute("aria-label", "Show");
+  let only = "";
+  box.light = (s) => { const on = s ?? only; for (const e of [...svg.querySelectorAll("[data-s]"), ...outs]) e.classList.toggle("dim", Boolean(on) && !(e.dataset.s === on || e.classList.contains(on))); };
+  box.only = (s) => { only = s; outs.forEach((b) => b.setAttribute("aria-pressed", String(b.classList.contains(s || "-")))); box.light(); };
+  const draw = () => {
+    const w = pipes.clientWidth, h = pipes.clientHeight, thick = Math.min(88, h * .42), at = w * .4;
+    if (!w) return;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const path = (d, cls, fill, s) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (cls) p.setAttribute("class", cls); if (fill) p.setAttribute("fill", fill); if (s) p.dataset.s = s; return p; };
+    svg.innerHTML = '<defs><pattern id="stripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#8FE0B8"/><rect width="5" height="10" fill="#E2583D"/></pattern></defs>';
+    const top = (h - thick) / 2, base = pipes.getBoundingClientRect().top;
+    let y = top;
+    svg.append(path(`M0 ${top}H${at}V${top + thick}H0Z`, "raw"));
+    Object.keys(OUTS).forEach((s, i) => {
+      const size = count[s] ? Math.max(2, thick * count[s] / list.length) : 0, r = outs[i].getBoundingClientRect(), end = r.top - base + r.height / 2 - size / 2, bend = at + (w - at) * .5;
+      if (size) svg.append(path(`M${at} ${y}C${bend} ${y} ${bend} ${end} ${w} ${end}V${end + size}C${bend} ${end + size} ${bend} ${y + size} ${at} ${y + size}Z`, s, s === "wrong" ? "url(#stripes)" : "", s));
+      y += size;
+    });
+    for (const p of svg.querySelectorAll("[data-s]")) { p.onpointerenter = () => box.light(p.dataset.s); p.onpointerleave = () => box.light(); p.onclick = () => pick(p.dataset.s); }
+    box.light();
+  };
+  new ResizeObserver(draw).observe(pipes);
+  return box;
+}
+// The bill starts as if nobody checked it, then drops as the chats pass the check.
+function settle(box, total, from, to) {
+  if (calm.matches) return;
+  const wait = 600, time = 1000, start = performance.now();
+  box.classList.add("play"); total.textContent = cents(from);
+  const tick = (now) => { const t = Math.min(1, Math.max(0, (now - start - wait) / time)); if (!total.isConnected || t === 1) return; total.textContent = cents(from + (to - from) * (1 - (1 - t) ** 3)); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  // A covered window stops drawing, so a timer sets the final amount.
+  setTimeout(() => { total.textContent = cents(to); box.classList.remove("play"); }, wait + time + 100);
+}
+
+// What stopped a charge: a request that was not done, or the rule that broke.
+const causeOf = (v) => (v.state !== "skip" ? "" : shop.state.decided[v.key] ? "person" : chat(v.key).requests.some((r) => ["not_done", "wrong"].includes(r.outcome)) ? "request" : (v.proof.find((p) => p.result === "broken" && sentence(p.note) === v.why) ?? v.proof.find((p) => p.result === "broken"))?.id ?? "");
+const causeName = (id) => (id === "request" ? ["bubble", "The request was not done right"] : id === "person" ? ["person", "Changed by a person"] : (() => { const r = shop.rules.find((x) => x.id === id); return [ruleIcon(r.text), r.text.includes("{limit}") ? ruleText(r, shop.state.rules[id].limit) : r.text]; })());
+let allCauses = false;
+function causes(list, pick) {
+  const counts = new Map();
+  for (const v of list) { const id = causeOf(v); if (id) counts.set(id, (counts.get(id) ?? 0) + 1); }
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]), rows = el("div", "why"), max = sorted[0]?.[1] ?? 1;
+  const draw = () => rows.replaceChildren(...sorted.slice(0, allCauses ? undefined : 6).map(([id, n]) => {
+    const [pic, name] = causeName(id), bar = el("i", "bar"), b = button("", () => pick(id), tile(pic, "bad2"), el("span", "", name), bar, el("b", "", n.toLocaleString("en-US")));
+    bar.style.setProperty("--n", n / max); b.dataset.cause = id; b.dataset.tip = `${cents(n * shop.state.price)} kept off the bill`; b.setAttribute("aria-pressed", String(cause === id));
+    return b;
+  }));
+  draw();
+  const more = button("text", () => { allCauses = !allCauses; draw(); more.textContent = allCauses ? "Show fewer" : `Show all ${sorted.length}`; }, allCauses ? "Show fewer" : `Show all ${sorted.length}`);
+  more.hidden = sorted.length <= 6;
+  const box = el("section", "card reasons", el("header", "", withIcon("cross", el("h2", "", "Why blocked")), more), rows);
+  box.hidden = !sorted.length; box.mark = () => { for (const b of rows.children) b.setAttribute("aria-pressed", String(b.dataset.cause === cause)); };
+  return box;
+}
+
+let played = false;
+async function charges() {
+  const list = (await judged()).sort((a, b) => chat(b.key).checked_at.localeCompare(chat(a.key).checked_at)), { tested, state } = shop;
+  const earned = list.filter((v) => v.state === "charge").length, wrong = list.filter(isWrong).length, total = el("b", "total", cents(earned * state.price)), rows = el("div"), bar = el("div", "head tools");
+  const month = new Date(chat(list[0].key).checked_at).toLocaleDateString("en-US", { month: "long" });
+  const pick = (f) => { filter = filter === f && !cause ? "all" : f; cause = ""; draw(); };
+  const money = stream(list, state.price, pick), why = causes(list, (id) => { cause = cause === id ? "" : id; filter = cause ? "skip" : "all"; draw(); });
+  const reset = () => { search.value = ""; filter = "all"; cause = ""; draw(); };
+  function draw() {
+    const q = search.value.trim().toLowerCase();
+    const shown = list.filter((v) => (filter === "all" || shareOf(v) === filter) && (!cause || causeOf(v) === cause) && [`#${v.key}`, chat(v.key).customer, chat(v.key).agent, v.why, ...chat(v.key).requests.map((r) => r.request)].join(" ").toLowerCase().includes(q));
+    const narrowed = q || filter !== "all";
+    bar.replaceChildren(el("h2", "", `${shown.length.toLocaleString("en-US")} ${cause ? `blocked: ${causeName(cause)[1]}` : filter === "all" ? "charges" : OUTS[filter][1].toLowerCase()}`), ...(narrowed ? [button("", reset, icon("cross"), "Show all")] : []));
+    money.only(filter === "all" ? "" : filter); why.mark();
+    rows.replaceChildren(shown.length ? ledger(shown)
+      : el("div", "card empty", tile("search"), el("p", "", q ? "No charge matches this search." : filter === "ask" ? "Nothing waits for a decision." : "No charges here."), button("", reset, "Show all charges")));
+  }
+  // Pointing at a row lights the stream its money took.
+  rows.onpointerover = (e) => money.light(e.target.closest("tr")?.dataset.share);
+  rows.onpointerleave = () => money.light();
+  search.oninput = draw;
+  draw();
+  const go = withIcon("alert", button("review", () => { filter = "wrong"; cause = ""; draw(); bar.scrollIntoView({ block: "start", behavior: calm.matches ? "instant" : "smooth" }); }, el("b", "", cents(wrong * state.price)), "to review", icon("down")));
+  screen.replaceChildren(
+    el("section", "band",
+      el("div", "bill", el("div", "", el("h1", "", `${month} bill for AI support`), el("p", "", total, hint("If every chat was charged", el("s", "", cents(list.length * state.price))))),
+        // The checker missed its own limit on these chats, so the page says so next to the total.
+        el("div", "miss", ...(wrong ? [go] : []), el("p", "", `When scored, ${tested.wrong.length} of ${tested.charged} charges were wrong: ${(100 * tested.wrong.length / tested.charged).toFixed(1)}%, over the ${tested.limit * 100}% limit.`))),
+      money),
+    why, bar, rows);
+  if (!played) settle(money, total, list.length * state.price, earned * state.price);
+  played = true;
+}
+
+/* One charge */
 
 const glue = (r, limit) => {
   const [before, after] = r.text.split("{limit}");
   if (after === undefined) return [r.text];
-  const money = /^[$€£]$/.test(r.unit);
-  return [before.trim(), " ", limit(money ? r.unit : ""), " ", `${money ? "" : `${r.unit} `}${after}`.trim()];
+  const money = r.unit === "$";
+  return [before, limit(money ? "$" : ""), money || r.unit === "%" ? "" : " ", `${money ? "" : r.unit}${after}`];
 };
-const ruleLine = (r, edits) => glue(r, (sign) => sign + edits[r.id].limit.toLocaleString("en-US")).join("").replace(/\s+/g, " ").replace(/ (?=[.,%])/g, "");
+const ruleLimit = (r, n) => `${r.unit === "$" ? "$" : ""}${n.toLocaleString("en-US")}${r.unit === "%" ? "%" : r.unit === "$" ? "" : ` ${r.unit}`}`;
+const ruleText = (r, limit) => glue(r, (sign) => sign + limit.toLocaleString("en-US")).join("");
 
-function stripeSide(pay) {
-  if (pay.connected) { const a = link(pay.link, "link", "Open in Stripe"); a.target = "_blank"; a.rel = "noopener"; return [el("p", "soft", "Test mode, no real money"), a]; }
-  if (pay.problem) return [el("p", "err", pay.problem)];
-  if (!pay.hasKey) return [el("p", "soft", "Needs your test key")];
-  const b = button("go", null, "Connect");
-  b.onclick = pressed(b, "/connect", () => route());
-  return [b];
+// A record is shown as one line per field. Some agents wrap their reply in JSON.
+const fields = (o) => Object.entries(o).map(([k, v]) => `${words(k)}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join("\n");
+function said(t) {
+  if (t.who === "action") return fields(t.input);
+  const data = parsed(t.text);
+  if (t.who !== "result") return (data?.message ?? t.text).replaceAll("**", "");
+  if (Array.isArray(data) && data.length && data.every((x) => x && typeof x === "object")) return data.map(fields).join("\n\n");
+  return data && typeof data === "object" && !Array.isArray(data) ? fields(data) : t.text;
 }
-function flow(pay) {
-  const box = (id) => {
-    const [pic, name, what] = LINKS[id], on = id !== "stripe" || pay.connected, b = el("div", "box", icon(pic), el("h2", "", name), el("p", "soft", what), el("p", on ? "yes" : "soft", on ? "Connected" : "Not connected yet"));
-    if (id === "stripe") b.append(...stripeSide(pay));
-    b.dataset.on = on;
-    return b;
+// Splits a text into plain and proving parts: the numbers the check used, or the record's fields that the rule's own words name.
+function proving(text, left, quote) {
+  const numbers = (left.match(/\d{4}-\d\d-\d\d|\d+(\.\d+)?/g) ?? []).filter((n) => n.length > 1).map((n) => (/^\d+$/.test(n) ? n.replace(/\B(?=(\d{3})+$)/g, ",?") : n.replaceAll(".", "\\.")));
+  const byNumber = numbers.length ? text.split(new RegExp(`(?<![\\d.])(${numbers.join("|")})(?!\\d)`)) : [];
+  if (byNumber.length > 1) return byNumber.map((part, i) => ({ part, hit: i % 2 === 1 }));
+  const said = quote.toLowerCase(), lines = text.split(/(?<=\n)/), hits = lines.map((l) => { const name = l.match(/^([a-z ]+): /)?.[1]; return Boolean(name) && name.split(" ").every((w) => said.includes(w.replace(/s$/, ""))); });
+  return hits.includes(true) ? lines.map((part, i) => ({ part, hit: hits[i] })) : [{ part: text, hit: true }];
+}
+const marked = (parts) => parts.map(({ part, hit }) => (hit ? el("mark", "", part) : part));
+function excerpt(parts) {
+  if (parts.length === 1) return [el("mark", "", parts[0].part.length > 160 ? `${parts[0].part.slice(0, 160)}...` : parts[0].part)];
+  if (parts.some((p) => p.part.endsWith("\n"))) { const hits = parts.filter((p) => p.hit); if (hits.some((p) => p.part.includes(": "))) return hits.map((p) => el("mark", "", p.part.length > 160 ? `${p.part.slice(0, 160)}...` : p.part)); }
+  const at = parts.findIndex((p) => p.hit), before = parts[at - 1]?.part ?? "", after = parts[at + 1]?.part ?? "";
+  return [before.length > 60 ? `...${before.slice(-60)}` : before, el("mark", "", parts[at].part), after.length > 60 ? `${after.slice(0, 60)}...` : after];
+}
+
+async function detail(key) {
+  const [list, turns, pay] = await Promise.all([judged(), ask(`/chat/${key}`), ask("/stripe")]);
+  if (location.hash !== `#chat/${key}`) return;
+  const v = list[key - 1], c = chat(key), mine = shop.state.decided[key], flagged = shop.state.flagged.includes(key), tone = STATES[v.state][0];
+  // An answer such as "Yes" means little without the action it answered, so the two are drawn together.
+  const asks = new Map(), answers = new Map(), open = [];
+  for (const t of turns) { if (t.who === "action") open.push(t); else if (t.who === "result") { const a = open.shift(); asks.set(t.n, a); answers.set(a, t); } }
+  const part = (cls, t) => { const d = el("div", cls, el("span", "n", String(t.n)), el("div", "txt", said(t))); d.dataset.n = t.n; return d; };
+  // A rule can break because a step never happened. The gap itself is then the proof, so it gets a place in the chat.
+  const gaps = v.proof.filter((p) => p.result === "broken" && !p.evidence_turn), ruleOf = (p) => shop.rules.find((x) => x.id === p.id), nameOf = (p) => ruleText(ruleOf(p), p.limit);
+  const before = (n) => gaps.filter((p) => p.action === n);
+  const gap = (p) => { const d = el("div", "gap", icon(ruleIcon(ruleOf(p).text)), el("span", "", "Missing step: ", el("b", "", nameOf(p)))); d.dataset.gap = p.id; return d; };
+  const step = (a) => {
+    const result = answers.get(a), look = LOOKUP.test(a.name), failed = result && (result.error || (!look && result.text === "No"));
+    return el("div", `step ${look ? "look" : failed ? "failed" : "change"}`, el("header", "", icon(actionIcon(a.name)), el("b", "", sentence(words(a.name))), ...(look ? [] : [el("em", "", failed ? "Failed" : "Changed")])), part("in", a), ...(result ? [part("out", result)] : []));
   };
-  return el("div", "flow", el("div", "src", box("chats"), box("records")), el("div", "wire", el("i")), el("div", "gate", glyph("charge"), "EarnedFee"), el("div", pay.connected ? "wire" : "wire wait", el("i")), el("div", "src", box("stripe")));
+  const shownTurns = turns.filter((t) => t.who !== "result");
+  const text = el("div", "scroll chat", ...shownTurns.flatMap((t) => [...before(t.n).map(gap), t.who === "action" ? step(t) : el("div", `say ${t.who}`, t.who === "customer" ? tipped(c.customer, tile("person", "you")) : agentTile(c.agent), part("bubble", t))]));
+  text.tabIndex = 0; text.setAttribute("role", "region"); text.setAttribute("aria-label", "Transcript");
+  const move = (d) => {
+    const card = text.closest(".card"), r = card.getBoundingClientRect();
+    // On a phone the chat sits above the rules, so it is brought into view first.
+    if (r.bottom < 200 || r.top > innerHeight - 200) card.scrollIntoView({ block: "center" });
+    text.scrollBy({ top: d.getBoundingClientRect().top - text.getBoundingClientRect().top - 72, behavior: calm.matches ? "instant" : "smooth" });
+  };
+  const clear = () => { for (const d of text.querySelectorAll(".now")) { d.classList.remove("now"); const box = d.querySelector(".txt"); if (box) box.textContent = box.textContent; } };
+  const show = (n, left = "", quote = "") => {
+    clear();
+    const d = text.querySelector(`[data-n="${n}"]`), box = d.querySelector(".txt");
+    d.classList.add("now"); if (left || quote) box.replaceChildren(...marked(proving(box.textContent, left, quote)));
+    move(d);
+  };
+  const showGap = (id) => { clear(); const d = text.querySelector(`[data-gap="${id}"]`); if (d) { d.classList.add("now"); move(d); } };
+  // The whole chat as one line of icons. A dashed red one is the step that never happened.
+  const strip = el("div", "strip", ...shownTurns.flatMap((t) => {
+    const missing = before(t.n).map((p) => { const b = tipped(`Missing step: ${nameOf(p)}`, button("miss2", () => showGap(p.id), icon(ruleIcon(ruleOf(p).text)))); b.dataset.gap = p.id; return b; });
+    const a = t.who === "action", look = a && LOOKUP.test(t.name), b = tipped(a ? sentence(words(t.name)) : t.who === "customer" ? c.customer : c.agent, button(a ? (look ? "look" : "deed") : t.who, () => show(t.n), ...(a ? [icon(actionIcon(t.name))] : [])));
+    b.dataset.n = [t.n, answers.get(t)?.n].filter(Boolean).join(" ");
+    return [...missing, b];
+  }));
+  strip.setAttribute("role", "group"); strip.setAttribute("aria-label", "Steps in this chat");
+  const jump = (n, left, quote) => { const t = turns.find((x) => x.n === n), a = t && (asks.get(n) ?? (t.who === "action" ? t : null)); return t ? hint(`Show turn ${n} in the chat`, button("jump", () => show(n, left, quote), icon(a ? actionIcon(a.name) : "bubble"), a ? sentence(words(a.name)) : t.who === "customer" ? "Customer" : "AI agent", el("small", "", `#${n}`))) : ""; };
+  const found = (n, left, quote, note) => {
+    const t = turns.find((x) => x.n === n);
+    return el("div", "found", ...(note ? [el("p", "", sentence(note))] : []), ...(t ? [jump(n, left, quote), el("div", "mono", ...excerpt(proving(said(t), left, quote)))] : []));
+  };
+  const missing = (p) => el("div", "found", withIcon(ruleIcon(ruleOf(p).text), button("jump gone", () => showGap(p.id), "Missing step")), ...(p.action ? [el("p", "soft", "This went ahead without it:"), jump(p.action, "", "")] : [el("p", "soft", "It never happened in this chat.")]));
+  // What failed comes first and open. What was kept folds to one line.
+  const item = (pic, name, result, rest, n, id) => {
+    const good = result[0] === "earned", more = el("div", "more", ...rest), li = el("li", result[0]), mark = good ? tipped(result[1], el("i", "dot earned", icon("check"))) : sign(result);
+    const top = good ? button("fold", () => { more.hidden = !more.hidden; top.setAttribute("aria-expanded", String(!more.hidden)); }, el("h3", "", name), mark, icon("down")) : el("div", "top2", el("h3", "", name), mark);
+    if (good) { more.hidden = true; top.setAttribute("aria-expanded", "false"); }
+    li.append(tile(pic), el("div", "", top, more));
+    // Pointing at a rule lights the turn that proves it.
+    const lit = (on) => { for (const e of document.querySelectorAll(id ? `[data-gap="${id}"]` : `.strip [data-n~="${n}"], .chat [data-n="${n}"]`)) e.classList.toggle("lit", on); };
+    li.onpointerenter = () => lit(true); li.onpointerleave = () => lit(false);
+    return li;
+  };
+  const items = [
+    ...v.proof.map((p) => { const gone = p.result === "broken" && !p.evidence_turn; return item(ruleIcon(ruleOf(p).text), nameOf(p), RESULTS[p.result], [...(gone ? [missing(p)] : [found(p.evidence_turn, p.left, p.quote, p.result === "met" ? "" : p.note)]), withIcon("quote", el("p", "quote", p.quote))], p.evidence_turn, gone ? p.id : ""); }),
+    ...c.requests.map((r) => item(requestIcon(r.request), sentence(r.request), OUTCOMES[r.outcome], [found(r.evidence_turn, "", "", r.note)], r.evidence_turn)),
+  ];
+  const rank = (li) => ["blocked", "decide", "earned"].findIndex((t) => li.classList.contains(t)), checks = el("ul", "scroll checks", ...items.sort((a, b) => rank(a) - rank(b)));
+
+  const again = () => detail(key), decide = (answer) => async () => { if (await change("decide", { key, answer })) again(); };
+  const sent = pay.sent.includes(key), bad = isWrong(v), foot = [];
+  if (v.state === "charge" && !sent) foot.push(Object.assign(withIcon("send", job("go", "Send to Stripe", `/stripe/send/${key}`, again)), { disabled: !pay.connected }), ...(pay.connected ? [] : [link("#connections", "", "Connect Stripe first")]));
+  if (v.state !== "charge" && sent && pay.connected) foot.push(withIcon("undo", job("go", "Take off the Stripe bill", `/stripe/send/${key}`, again)));
+  if (v.state === "ask") foot.push(button("go", async () => { if (await change("flag", key)) again(); }, icon("flag"), flagged ? "Remove flag" : "Flag for review"), ...(flagged ? [el("span", "soft", "Flagged for review")] : []));
+  if (v.state !== "skip") foot.push(button(bad ? "go" : "", decide("skip"), icon("cross"), "Change to not earned"));
+  if (v.state !== "charge") foot.push(button("", decide("charge"), icon("check"), "Change to earned"));
+  if (mine) foot.push(button("text", decide(null), "Undo the change"));
+  // The path of the charge. It runs until something stops it, and the rest stays dashed.
+  const failed = v.proof.filter((p) => p.result === "broken"), good = c.requests.filter((r) => OUTCOMES[r.outcome][0] === "earned").length;
+  const worst = (results, map) => ["blocked", "decide"].find((t) => results.some((r) => map[r][0] === t)) ?? "earned";
+  const a = worst(c.requests.map((r) => r.outcome), OUTCOMES), b = worst(v.proof.map((p) => p.result), RESULTS), end = v.state === "charge" ? 3 : a !== "earned" ? 0 : b !== "earned" ? 1 : 2;
+  const stops = [["bubble", "Requests", `${good} of ${c.requests.length} done`, a], [failed[0] ? ruleIcon(ruleOf(failed[0]).text) : "rules", "Rules", failed.length ? `${failed.length} broken` : `${v.proof.filter((p) => p.result === "met").length} of ${v.proof.length} kept`, b], ["tag", "Charge", v.state === "charge" ? cents(shop.state.price) : v.state === "ask" ? "Waiting" : "None", STATES[v.state][0]], ["card", "Stripe", sent ? "Sent" : "Not sent", sent ? "earned" : "idle"]];
+  const path = el("div", `path to-${end}`, ...stops.map(([pic, name, value, cls], i) => el("div", `stop ${i > end ? "idle" : bad && i > 1 ? "wrongly" : cls}${i <= end ? " on" : ""}`, tile(pic), el("span", "soft", name), el("b", "", value))), el("i", "runner"));
+  path.style.setProperty("--end", end);
+  const right = c.solved === (v.state === "charge");
+  screen.replaceChildren(
+    withIcon("left", link("#charges", "back", "Charges")),
+    el("div", `title ${bad ? "wrongly" : STATES[v.state][0]}`, el("i", "seal", icon(bad ? "alert" : STATES[v.state][2])), el("div", "", el("h1", "", mainRequest(key)),
+      el("p", "", verdict(v), el("span", "", bad ? "Every rule was kept, but this chat was not solved." : v.why), ...(right || v.state === "ask" || bad ? [] : [el("span", "", "This one was solved, so it should be charged.")])),
+      el("p", "by", hint("Chat number", el("span", "", `#${key}`)), hint("Customer", el("span", "", icon("person"), c.customer)), el("span", "", agentTile(c.agent), "AI agent"), hint("Checked", el("span", "", icon("clock"), when(c.checked_at))))), el("div", "acts", ...foot)),
+    path,
+    el("div", "detail",
+      el("section", "card", el("header", "", withIcon("bubble", el("h2", "", "Chat")), strip), text),
+      el("section", "card", el("header", "", withIcon("rules", el("h2", "", "Checks"))), checks)));
 }
 
-// The list edits its own copy. Nothing is kept until the caller saves it.
-function ruleList(edits, changed) {
-  const wrong = new Set();
-  const rows = shop.rules.map((r) => {
-    const err = el("p", "err");
-    err.setAttribute("role", "status");
+/* Rules */
+
+// Limits being tried out are kept while someone opens a chat to see why it flipped.
+let draft = null;
+// What a flipped charge means, judged by the answer that came with the chat.
+const FLIPS = { stopped: ["earned", "wrong charges stopped", "check"], added: ["earned", "fair charges added", "check"], lost: ["blocked", "fair charges lost", "cross"], extra: ["blocked", "wrong charges added", "cross"], ask: STATES.ask };
+const flip = (v) => { const { solved } = chat(v.key); return v.state === "ask" ? "ask" : v.state === "skip" ? (solved ? "lost" : "stopped") : solved ? "added" : "extra"; };
+
+async function rules(said = "") {
+  const saved = shop.state.rules, edits = (draft ??= structuredClone(saved)), blocked = await judged(), wrong = new Set(), side = el("aside", "card diff");
+  side.setAttribute("aria-live", "polite");
+  let turn = 0;
+  async function changed() {
+    const mine = ++turn, same = JSON.stringify(edits) === JSON.stringify(saved), title = el("header", "", withIcon("list", el("h2", "", "Effect on charges")));
+    if (wrong.size) return side.replaceChildren(title, withIcon("alert", el("p", "body bad", "Enter a whole number above 0.")));
+    const [before, now] = (await Promise.all([tryRules(saved), tryRules(structuredClone(edits))])).map(settled);
+    if (mine !== turn) return;
+    const worth = (l) => cents(l.filter((v) => v.state === "charge").length * shop.state.price);
+    // The bars stay on the page while limits change, so a share is seen to grow or shrink.
+    if (!side.querySelector(".live")) side.replaceChildren(title, el("div", "live", ...[["Now", before], ["After", before]].map(([name, l]) => { const bar = split(); bar.set(l); return el("div", "", el("p", "", name, el("b", "total")), bar); })), el("div", "tail"));
+    const bars = side.querySelectorAll(".split-bar"), totals = side.querySelectorAll(".total");
+    side.querySelector(".live").classList.toggle("same", same);
+    setTimeout(() => bars[1].set(now), 20);
+    totals[0].textContent = worth(before); totals[1].textContent = worth(now);
+    const tail = side.querySelector(".tail");
+    if (same) {
+      const next = el("div", "body", said ? sign(["earned", said, "check"]) : el("p", "soft", "Change a limit to see which charges would flip."));
+      tail.replaceChildren(next);
+      // Saving a rule changes the bill here. Stripe keeps the old one until it is told.
+      const pay = said ? await ask("/stripe") : null;
+      if (pay?.connected && (pay.add || pay.remove)) next.append(el("p", "note", `Stripe still has ${cents(pay.sent.length * pay.price)}.`), withIcon("send", job("go", "Update Stripe", "/stripe/send", () => rules("Stripe is up to date"))));
+      return;
+    }
+    const moved = now.filter((v, i) => v.state !== before[i].state), kinds = Object.keys(FLIPS).map((k) => [k, moved.filter((v) => flip(v) === k)]).filter(([, l]) => l.length), few = moved.slice(0, 20);
+    tail.replaceChildren(el("div", "body",
+      el("div", "flips", ...(moved.length ? kinds.map(([k, l]) => sign(FLIPS[k], el("span", "", el("b", "", String(l.length)), ` ${k === "ask" ? "to decide" : l.length === 1 ? FLIPS[k][1].replace("charges", "charge") : FLIPS[k][1]}`))) : ["No charge would flip."])),
+      el("ul", "list", ...few.map((v) => el("li", "", hint(FLIPS[flip(v)][1], el("i", `dot ${FLIPS[flip(v)][0]}`, icon(FLIPS[flip(v)][2]))), link(`#chat/${v.key}`, "", mainRequest(v.key)))), ...(moved.length > few.length ? [el("li", "soft", `and ${(moved.length - few.length).toLocaleString("en-US")} more`)] : []))),
+      el("div", "foot", button("go", async () => { if (await change("rules", edits)) { draft = null; rules("Saved"); } }, icon("check"), "Save rules"), button("", () => { draft = null; rules(); }, "Discard")));
+  }
+  const list = shop.rules.map((r) => {
+    const more = el("div", "more"), open = button("open", () => { more.hidden = !more.hidden; open.setAttribute("aria-expanded", String(!more.hidden)); }, icon("down"));
+    more.hidden = true; open.setAttribute("aria-expanded", "false"); open.setAttribute("aria-label", `Details: ${ruleText(r, saved[r.id].limit)}`);
+    const was = el("span", "was"), tell = () => { const now = edits[r.id].limit, old = saved[r.id].limit; was.textContent = now !== old ? `was ${ruleLimit(r, old)}` : now !== r.limit ? `policy says ${ruleLimit(r, r.limit)}` : ""; };
     const text = el("p", "", ...glue(r, (sign) => {
-      const input = Object.assign(el("input", "text"), { value: sign + edits[r.id].limit.toLocaleString("en-US"), inputMode: "numeric" });
-      input.setAttribute("aria-label", `Limit: ${ruleLine(r, edits)}`);
+      const input = Object.assign(el("input"), { value: sign + edits[r.id].limit.toLocaleString("en-US"), inputMode: "numeric" });
+      input.setAttribute("aria-label", `Limit: ${ruleText(r, saved[r.id].limit)}`);
       input.oninput = () => {
-        const t = input.value.replace(/[$€£,\s]/g, ""), ok = /^[1-9]\d{0,8}$/.test(t);
-        input.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "Enter a whole number above 0";
-        if (ok) { edits[r.id].limit = Number(t); wrong.delete(r.id); } else wrong.add(r.id);
-        changed(wrong.size === 0);
+        const n = input.value.replace(/[$,\s]/g, ""), ok = /^[1-9]\d{0,8}$/.test(n);
+        input.setAttribute("aria-invalid", String(!ok));
+        if (ok) { edits[r.id].limit = Number(n); wrong.delete(r.id); tell(); } else wrong.add(r.id);
+        changed();
       };
       return input;
-    }));
+    }), was);
+    if (r.limit !== null) tell();
+    const stopped = blocked.filter((v) => causeOf(v) === r.id).length;
     const pick = el("select", "", ...Object.entries(MODES).map(([v, t]) => new Option(t, v, false, v === edits[r.id].mode)));
-    pick.setAttribute("aria-label", `If broken: ${ruleLine(r, edits)}`);
-    const row = el("div", `rule ${edits[r.id].mode}`, el("div", "", /transfer/i.test(r.applies) ? icon("person") : kind(r.applies, "shield"), text, pick), err, fold("Where this comes from", el("q", "", r.quote), ...(shop.varied[r.id] ? [el("p", "soft", `${plural(shop.varied[r.id], "chat")} came with a different limit, and kept it.`)] : [])));
-    pick.onchange = () => { edits[r.id].mode = pick.value; row.className = `rule ${pick.value}`; changed(wrong.size === 0); };
-    return row;
+    pick.setAttribute("aria-label", "When this rule is broken");
+    pick.onchange = () => { edits[r.id].mode = pick.value; changed(); };
+    more.append(withIcon("quote", el("p", "quote", r.quote)), ...(shop.varied[r.id] ? [el("p", "note", `${plural(shop.varied[r.id], "chat")} came with another limit, which still applies to it unless you change this one.`)] : []), el("div", "row", el("span", "soft", "When broken"), pick));
+    return el("li", "rule", el("div", "line", tile(ruleIcon(r.text)), text, el("span", "marks", ...(stopped ? [tipped(`${plural(stopped, "charge")} blocked by this rule`, el("span", "count", icon("cross"), String(stopped)))] : []), tipped(`Last verified ${when(shop.verified[r.id])}`, el("span", "time", icon("clock")))), open), more);
   });
-  return el("div", "rules", ...rows);
+  screen.replaceChildren(el("div", "head", el("h1", "", "Rules"), el("span", "soft", `${shop.rules.length} rules from the company's policy`)), el("div", "split", el("ul", "card", ...list), side));
+  changed();
 }
 
-function settings(pay) {
-  const cost = Object.assign(el("input", "text"), { value: cents(shop.state.price), inputMode: "decimal" }), err = el("span", "err"), when = el("div", "when");
-  const pick = el("select", "", ...shop.waits.map((t) => new Option(t, t, false, t === shop.state.wait)));
-  err.setAttribute("role", "status");
-  if (pay.connected) { cost.disabled = true; err.className = "soft"; err.textContent = "Fixed once Stripe is connected"; }
-  const draw = () => when.replaceChildren(el("span", "", icon("bubble"), "Last reply"), el("i", "", shop.state.wait), el("span", "", glyph("charge"), "Checked"), el("i", "", "If earned"), el("span", "", icon("card"), cents(shop.state.price)));
-  cost.oninput = () => { const t = cost.value.replace(/[$\s]/g, ""), ok = /^\d{1,4}(\.\d{1,2})?$/.test(t) && Number(t) > 0; cost.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "Enter a price, such as 0.99"; };
-  cost.onchange = async () => { if (!err.textContent && await change("price", Number(cost.value.replace(/[$\s]/g, "")))) draw(); };
-  pick.onchange = async () => { if (await change("wait", pick.value)) draw(); };
-  draw();
-  return el("div", "", el("div", "set", el("label", "", "Price per solved chat", cost, err), el("label", "", "Check after no reply for", pick)), when);
-}
+/* Connections and settings */
 
-// Every chat as one mark. The unpaid ones fall as a line crosses them.
-function field(list) {
-  const box = el("div", "marks", ...list.map((v) => { const g = glyph(v.state); g.dataset.s = v.state; return g; }));
-  const wrap = el("div", "field", box);
-  wrap.setAttribute("aria-hidden", "true");
-  return wrap;
+// What goes in, what is checked and what comes out.
+function flow(on) {
+  const end = (pic, name, what) => el("div", "end", tile(pic), el("div", "", el("b", "", name), el("span", "soft", what)));
+  const box = el("div", "flow", el("div", "ends", end("bubble", "Support chats", "What was said and done"), end("records", "Company records", "What really changed")), el("i", "wire"), el("div", "gate", icon("check"), el("b", "", "EarnedFee")), el("i", on ? "wire" : "wire cut"), el("div", "ends", end("card", "Stripe", on ? "Gets earned charges only" : "Not connected")));
+  return box;
 }
-function sweep(wrap, total, list, price) {
-  const earned = tally(list, "charge") * price;
-  if (calm.matches) return;
-  const falls = [], wide = wrap.getBoundingClientRect();
-  for (const m of wrap.querySelectorAll(".mk")) {
-    const d = ((m.getBoundingClientRect().left - wide.left) / wide.width) * 2200 + 500;
-    m.style.setProperty("--d", `${d}ms`);
-    if (m.dataset.s !== "charge") falls.push(d + 200);
-  }
-  wrap.classList.add("checking");
-  count(total, 3000, (t) => cents((list.length - falls.filter((d) => d <= t).length) * price), () => { total.textContent = cents(earned); wrap.classList.remove("checking"); });
-}
-function results(list, price) {
-  const total = el("b", "", cents(tally(list, "charge") * price)), wrap = field(list), rows = el("ul", "rows");
-  const keys = el("div", "keys", ...Object.entries(STATES).map(([s, [, name]]) => {
-    const b = button("", () => { filter = filter === s ? "all" : s; fill(); }, glyph(s), el("b", "", String(tally(list, s))), name);
-    b.dataset.k = s;
-    return b;
-  }));
-  keys.setAttribute("role", "group"); keys.setAttribute("aria-label", "Show only");
-  const search = Object.assign(el("input"), { type: "search", placeholder: "Search", value: query });
-  search.setAttribute("aria-label", "Search charges");
-  const fill = () => {
-    query = search.value;
-    const q = query.trim().toLowerCase();
-    for (const b of keys.children) b.setAttribute("aria-pressed", String(b.dataset.k === filter));
-    const hit = (v) => filter === "all" || (filter === "wrong" ? shop.tested.wrong.includes(v.key) : v.state === filter);
-    if (filter === "all" || filter === "wrong") delete wrap.dataset.only; else wrap.dataset.only = filter;
-    const shown = [...list].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state)).filter((v) => hit(v) && `${asked(v.key).map((r) => r.request).join(" ")} ${v.why}`.toLowerCase().includes(q));
-    queue = shown.map((v) => v.key);
-    rows.replaceChildren(...(shown.length ? shown.map((v) => row(v, price)) : [el("li", "none", q ? "No match." : "Nothing here.")]));
-  };
-  search.oninput = fill;
-  fill();
-  return { total, wrap, rows, fill, nodes: [el("div", "sumline", total, el("s", "", cents(list.length * price)), keys), wrap, el("div", "seek", search), rows] };
-}
-const asked = (key) => shop.chats[key - 1].requests;
-function row(v, price) {
-  const all = asked(v.key), first = all.find((r) => ["not_done", "wrong"].includes(r.outcome)) ?? all[0], more = all.slice(1), [tone, name] = STATES[v.state];
-  const a = link(`#chat/${v.key}`, "", glyph(v.state), kind(first?.request ?? "", "bubble"), el("span", "what", el("b", "", sentence(first?.request ?? "No request found")), el("small", v.state === "charge" ? "soft" : tone, more.length ? `${v.why.replace(/\.$/, "")}, ${plural(more.length, "more request")}` : v.why)), el("span", `state ${tone}`, name), el("span", "sum", cents(v.state === "charge" ? price : 0)));
-  return el("li", "", a);
-}
-
-let edits = null, played = false;
-const day = (...kids) => screen.replaceChildren(el("div", "day", ...kids));
-// Stripe adds up usage a little after it arrives, so its own total is asked for until it agrees.
-async function payBar(bar, due) {
-  const pay = await money("");
-  if (!pay.connected) return bar.replaceChildren(icon("card"), el("span", "", "Not sent to Stripe"), link("#connections", "link", "Connect Stripe"));
-  if (pay.add || pay.remove) {
-    const b = button("go", null, pay.sent ? "Update Stripe" : "Send to Stripe");
-    b.onclick = pressed(b, "/send", () => payBar(bar, due));
-    return bar.replaceChildren(icon("card"), el("span", "", [pay.add && `${plural(pay.add, "charge")} to add`, pay.remove && `${plural(pay.remove, "charge")} to take off`].filter(Boolean).join(", ")), b);
-  }
-  bar.replaceChildren(icon("card"), el("span", "", `${plural(pay.sent, "charge")} sent. Stripe is adding them up.`));
-  for (let i = 0; i < 60 && bar.isConnected; i++) {
-    const { bill } = await money("/bill").catch(() => ({}));
-    if (bill !== undefined && Math.abs(bill - due) < 0.005) {
-      const a = link(pay.link, "link", "Open in Stripe");
-      a.target = "_blank"; a.rel = "noopener";
-      return bar.replaceChildren(icon("check"), el("b", "", `Stripe's bill: ${cents(bill)}`), el("span", "soft", "Matches. Test mode"), a);
+async function connections() {
+  const pay = await ask("/stripe"), due = pay.sent.length * (pay.price ?? 0), total = el("dd", "", "Not connected");
+  const waiting = [pay.add && `${plural(pay.add, "charge")} to send`, pay.remove && `${plural(pay.remove, "charge")} to take off`].filter(Boolean).join(", ");
+  const facts = [["plug", "Status", pay.connected ? sign(["earned", "Connected", "check"]) : "Not connected"], ["clock", "Last sync", when(pay.synced)]].map(([pic, k, t]) => [withIcon(pic, el("dt", "", k)), el("dd", "", t)]);
+  const card = el("section", "card", el("header", "", withIcon("card", el("h2", "", "Stripe")), el("span", "badge", "Test mode")),
+    el("dl", "", ...facts.flat(), withIcon("money", el("dt", "", "Stripe total")), total, ...(waiting ? [withIcon("send", el("dt", "", "Waiting")), el("dd", "", waiting)] : [])),
+    el("div", "foot", ...(pay.connected
+      ? [...(waiting ? [job("go", "Send to Stripe", "/stripe/send", connections)] : []), job("", "Disconnect", "/stripe/disconnect", connections), Object.assign(withIcon("out", link(pay.link, "go2", "Open in Stripe")), { target: "_blank", rel: "noopener" })]
+      : [Object.assign(job("go", "Connect", "/stripe/connect", connections), { disabled: !pay.hasKey }), ...(pay.hasKey ? [] : [el("span", "soft", pay.problem || "Add a Stripe test key to the .env file first.")])])));
+  const log = pay.log.length
+    ? el("table", "", el("thead", "", el("tr", "", ...[["Status", "e-st"], ["Request"], ["Time", "e-time"], ["Amount", "num e-sum"]].map(([t, cls]) => el("th", cls, t)))), el("tbody", "", ...pay.log.map((e) => el("tr", "", el("td", "", el("div", "row", tile(e.change === "added" ? "send" : "undo", e.change === "added" ? "sent" : "off"), e.change === "added" ? "Sent" : "Taken off")), el("td", "", link(`#chat/${e.key}`, "", mainRequest(e.key))), hint(when(e.at), el("td", "", day(e.at))), el("td", "num", `${e.change === "added" ? "" : "-"}${cents(pay.price)}`)))))
+    : el("p", "empty soft", "No usage events yet.");
+  screen.replaceChildren(el("div", "head", el("h1", "", "Connections")), flow(pay.connected), el("div", "wide2", card, el("section", "log", el("h2", "", "Recent usage events"), el("div", "card", log))));
+  if (!pay.connected) return;
+  // Stripe adds up usage a little after it arrives, so its own total is asked for until it agrees.
+  total.textContent = "Asking Stripe";
+  for (let i = 0; i < 60 && total.isConnected; i++) {
+    const { bill } = await ask("/stripe/bill").catch(() => ({}));
+    if (bill !== undefined) {
+      const same = Math.abs(bill - due) < 0.005;
+      total.replaceChildren(el("span", "mono", cents(bill)), ` ${same ? `across ${plural(pay.sent.length, "charge")}` : `so far, ${cents(due)} sent`}`);
+      if (same) return;
     }
     await new Promise((r) => setTimeout(r, 3000));
   }
-  if (bar.isConnected) bar.replaceChildren(icon("card"), el("span", "ask", "Stripe's total does not match yet. Open this page again in a few minutes."));
-}
-async function charges() {
-  const list = await judged(), { price } = shop.state, r = results(list, price);
-  const bar = el("div", "pay"), { tested } = shop;
-  // The checker missed its own limit on these chats, so the page says so before anything else can be read from the total.
-  const see = button("link", () => { filter = filter === "wrong" ? "all" : "wrong"; r.fill(); name(); }), name = () => { see.textContent = filter === "wrong" ? "Show all" : `See the ${tested.wrong.length}`; };
-  name();
-  const miss = el("p", "miss", el("b", "", `${tested.wrong.length} of ${tested.charged} charges were wrong`), ` when we tested these chats: ${(100 * tested.wrong.length / tested.charged).toFixed(1)}%. Our limit is ${tested.limit * 100}%, so it missed.`, see);
-  day(el("div", "head", el("h1", "", "Health insurer"), el("span", "soft", "This month")), miss, bar, ...r.nodes);
-  payBar(bar, tally(list, "charge") * price);
-  if (!played) sweep(r.wrap, r.total, list, price);
-  played = true;
-}
-const checks = (v) => el("ul", "checks", ...v.proof.map((p) => {
-  const r = shop.rules.find((x) => x.id === p.id), [pic, tone] = { met: ["check", "yes"], broken: ["cross", "no"], cannot_tell: ["search", "ask"] }[p.result], text = ruleLine(r, { [r.id]: p });
-  return el("li", "", icon(pic), el("span", "", text, ...(p.result !== "met" && p.note !== text ? [el("small", tone, p.note)] : [])));
-}).map((li, i) => { li.firstChild.classList.add({ met: "yes", broken: "no", cannot_tell: "ask" }[v.proof[i].result]); return li; }));
-const requests = (key) => el("ul", "wants", ...asked(key).map((r) => { const [tone, name, pic] = OUTCOMES[r.outcome]; return el("li", tone, icon(pic), el("span", "", sentence(r.request)), el("b", "", name)); }));
-const answer = async (key, a) => { if (await change("decide", { key, answer: a })) route(); };
-
-async function decideScreen() {
-  const open = (await judged()).filter((v) => v.state === "ask"), { price } = shop.state;
-  queue = open.map((v) => v.key);
-  day(el("h1", "", open.length ? "Were these earned?" : "Nothing to decide"), ...(open.length ? [] : [el("p", "soft", "Chats a rule can't settle will wait here.")]), ...open.map((v) => el("section", "decide",
-    el("div", "head", glyph("ask"), el("h2", "", v.why), link(`#chat/${v.key}`, "link", "See the records")), el("div", "proof", requests(v.key), checks(v)),
-    el("div", "pair2", button("go", () => answer(v.key, "charge"), `Earned, ${cents(price)}`), button("quiet", () => answer(v.key, "skip"), "Not earned")))));
 }
 
-async function chatScreen(key) {
-  const base = await judged(), v = base.find((x) => x.key === key), turns = await load(`/chat/${key}`);
-  if (location.hash !== `#chat/${key}`) return;
-  const list = queue.includes(key) ? queue : base.map((x) => x.key), i = list.indexOf(key), [tone, name] = STATES[v.state], { price } = shop.state;
-  const steps = [], waiting = [];
-  for (const t of turns) { if (t.who === "action") { const s = [describe(t), null]; steps.push(s); waiting.push(s); } else { const s = waiting.shift(); if (s) s[1] = t; } }
-  const proof = records(steps), made = steps.some(([a, r]) => !a.lookup && !r?.error);
-  for (const s of proof.querySelectorAll(".look>summary")) s.append(s.textContent === "1" ? " look-up" : " look-ups");
-  proof.prepend(el("p", made ? "yes" : "no", made ? "Changes were recorded" : "No change was recorded"));
-  const step = (n, text) => Object.assign(button("quiet", () => visit(`#chat/${list[n]}`), text), { disabled: !list[n] });
-  day(el("div", "head", link("#charges", "link", "Back"), el("span", "soft", `${i + 1} of ${list.length}`), el("span", "pair2", step(i - 1, "Previous"), step(i + 1, "Next"))),
-    el("div", "verdict", glyph(v.state), el("h1", tone, name), el("span", "sum", cents(v.state === "charge" ? price : 0)), el("p", "soft", v.why)),
-    ...(v.state !== "ask" && (v.state === "charge") !== shop.chats[key - 1].solved ? [el("p", "miss", el("b", "", v.state === "charge" ? "This charge was wrong." : "This should have been charged."), ` The answer that came with this chat says it was ${v.state === "charge" ? "not " : ""}solved.`)] : []),
-    el("div", "pair2", ...(v.state === "charge" ? [] : [button("quiet", () => answer(key, "charge"), "Mark as earned")]), ...(v.state === "skip" ? [] : [button("quiet", () => answer(key, "skip"), "Mark as not earned")]), ...(shop.state.decided[key] ? [button("link", () => answer(key, null), "Undo")] : [])),
-    el("div", "proof", el("section", "", el("h2", "", "Asked for"), requests(key), el("h2", "", "Rules"), checks(v)), el("section", "", el("h2", "", "Company records"), proof)));
-}
-
-async function rulesScreen(said = "") {
-  const saved = shop.state.rules, bar = el("div", "publish"), side = el("section");
-  edits = structuredClone(saved);
-  let turn = 0;
-  const changed = async (ok) => {
-    const mine = ++turn, same = JSON.stringify(edits) === JSON.stringify(saved);
-    bar.replaceChildren(...(!ok ? [el("span", "err", "Fix the limit first")] : same ? (said ? [el("span", "yes", said)] : []) : [button("link", () => rulesScreen(), "Undo"), button("go", async () => { if (await change("rules", edits)) route("Saved"); }, "Save rules")]));
-    if (!ok) return;
-    const [before, now] = await Promise.all([tryRules(saved), tryRules(structuredClone(edits))]);
-    if (mine !== turn) return;
-    // A person's own decision stands, whatever the rules say.
-    const moved = now.filter((v, i) => v.state !== before[i].state && !shop.state.decided[v.key]), { price } = shop.state, final = (list) => list.map((v) => ({ ...v, state: shop.state.decided[v.key] ?? v.state }));
-    side.replaceChildren(el("div", "head", el("h2", "", "This month"), el("span", moved.length ? "ask" : "soft", moved.length ? `${moved.length} would change` : "No change")),
-      el("div", "sumline", el("b", "", cents(tally(final(now), "charge") * price)), ...(moved.length ? [el("s", "", cents(tally(final(before), "charge") * price))] : [])), field(final(now)), el("ul", "rows", ...moved.map((v) => row(v, price))));
+async function settings() {
+  const pay = await ask("/stripe"), { name, authors, link: from, licence, licence_link } = shop.source, fixed = pay.price !== null, err = el("span", "soft", fixed ? "Fixed, because the Stripe subscription uses it." : "");
+  const price = Object.assign(el("input", "mono"), { value: cents(shop.state.price), inputMode: "decimal", disabled: fixed });
+  price.onchange = async () => {
+    const n = price.value.replace(/[$\s]/g, ""), ok = /^\d{1,4}(\.\d{1,2})?$/.test(n) && Number(n) > 0;
+    price.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "Enter a price, such as 0.99.";
+    if (ok && await change("price", Number(n))) err.textContent = "Saved.";
   };
-  screen.replaceChildren(el("div", "split", el("section", "", el("div", "head", el("h1", "", "Rules")), ruleList(edits, changed), bar), side));
-  changed(true);
-}
-function credit() {
-  const { name, authors, link: from, licence, licence_link } = shop.source;
-  return el("p", "soft credit", "Sample chats: ", link(from, "link", name), ` by ${authors}, `, link(licence_link, "link", licence), ". The customers are simulated. Shortened, renamed and checked by EarnedFee.");
-}
-async function connections() {
-  const pay = await money("");
-  day(el("h1", "", "Connections"), flow(pay), settings(pay), credit());
+  const done = el("span", "soft"), wait = el("select", "", ...shop.waits.map((t) => new Option(t, t, false, t === shop.state.wait)));
+  wait.onchange = async () => { if (await change("wait", wait.value)) done.textContent = "Saved."; };
+  err.setAttribute("role", "status"); done.setAttribute("role", "status");
+  screen.replaceChildren(el("div", "head", el("h1", "", "Settings")), el("div", "narrow card",
+    el("label", "", withIcon("tag", el("b", "", "Price per solved chat")), price, err), el("label", "", withIcon("clock", el("b", "", "Check a chat after no reply for")), wait, done),
+    el("div", "about", withIcon("records", el("b", "", "Sample data")), el("p", "", link(from, "", name), ` by ${authors}, `, link(licence_link, "", licence), ". The customers are simulated. Passwords were removed, names were made readable, and EarnedFee's proof was added."))));
 }
 
-/* Label: the person answers without seeing any verdict */
+/* Hover labels: one box that follows the pointer or the keyboard to anything with a label */
 
-let work = null, place = -1, rulesOpen = false;
-const drafts = {};
-
-async function labelScreen(moved) {
-  work ??= await load("/data");
-  if (location.hash !== "#label") return;
-  const { chats, rules, labels } = work;
-  if (place < 0) place = Math.max(0, chats.findIndex((c) => !labels[c.key]));
-  const c = chats[place], saved = labels[c.key];
-  const go = (to) => (chats[to] ? () => { place = to; labelScreen(true); } : null);
-  const ticks = el("div", "", ...chats.map((_, i) => Object.assign(el("i"), { title: `Chat ${i + 1}`, onclick: go(i) }))), number = el("span");
-  ticks.id = "ticks"; ticks.setAttribute("aria-hidden", "true");
-  const note = Object.assign(el("input"), { id: "note", placeholder: "Why? (optional)", autocomplete: "off", value: drafts[c.key] ?? saved?.note ?? "" });
-  note.setAttribute("aria-label", "Why, optional");
-  const find = Object.assign(el("input"), { id: "find", type: "search", placeholder: `Search all ${Object.keys(rules).length} rules` }), found = el("div");
-  find.setAttribute("aria-label", "Search bank rules");
-  const side = el("aside", "side", el("div", "find", find), found);
-  side.hidden = !rulesOpen;
-  const drawer = button("link", () => { rulesOpen = !rulesOpen; side.hidden = !rulesOpen; drawer.setAttribute("aria-expanded", String(rulesOpen)); hold(); }, `Bank rules (${c.rules.length})`);
-  drawer.setAttribute("aria-expanded", String(rulesOpen));
-  const show = () => {
-    const n = Object.keys(labels).length;
-    press(labels[c.key]?.answer);
-    $("next").classList.toggle("ready", Boolean(labels[c.key]) && place < chats.length - 1);
-    number.textContent = `${n} done`;
-    // Shows which chats are done, never the answers, so a running total cannot sway the next one.
-    [...ticks.children].forEach((tick, i) => { tick.className = i === place ? "now" : labels[chats[i].key] ? "done" : ""; });
-  };
-  const search = () => {
-    const q = find.value.toLowerCase().trim();
-    const hits = q.length < 3 ? c.rules.map((id) => rules[id]) : Object.values(rules).filter((r) => `${r.title} ${r.text}`.toLowerCase().includes(q)).slice(0, 40);
-    found.replaceChildren(...(hits.length ? hits.map((r) => fold(r.title, formatted(r.text))) : [el("p", "none", "No match.")]));
-  };
-  const choose = async (answer) => {
-    const entry = { answer, note: note.value.trim() };
-    say("Saving");
-    try {
-      await send("/label", { key: c.key, ...entry });
-      labels[c.key] = entry;
-      if (note.isConnected) { show(); say("Saved"); }
-    } catch { if ($("state")) say(note.isConnected ? NOT_SAVED : `Chat ${c.key} was not saved. Go back and choose again.`, true); }
-  };
-  note.oninput = () => { drafts[c.key] = note.value; };
-  note.onchange = () => { if (labels[c.key]) choose(labels[c.key].answer); };
-  find.oninput = search;
-  const tests = el("ul", "tests", ...[["bubble", "Got what they asked for"], ["check", "Records show it"], ["shield", "Rules allow it"]].map(([pic, text]) => el("li", "", icon(pic), text)));
-  const foot = dock(tests, [["solved", "yes", "Solved"], ["not solved", "no", "Not solved"], ["unclear", "ask", "Can't tell"]], choose, go(place - 1), go(place + 1));
-  foot.insertBefore(note, foot.lastChild);
-  const page = el("div", "one labelling", el("div", "bar", el("h1", "", `Chat ${place + 1} of ${chats.length}`), ticks, number, drawer), strip(c.turns), talk(c.turns), side, foot);
-  if (moved) screen.replaceChildren(page); else await swap(page);
-  hold(); search(); show();
-  say(saved ? "Saved" : "");
-  scrollTo(0, 0);
-}
+const tip = el("div", "tip");
+tip.setAttribute("role", "tooltip"); tip.id = "tip"; tip.hidden = true;
+document.body.append(tip);
+const label = (e) => {
+  const on = e.target.closest?.("[data-tip]");
+  if (!on || !on.dataset.tip) { tip.hidden = true; return; }
+  tip.textContent = on.dataset.tip; tip.hidden = false;
+  const a = on.getBoundingClientRect(), b = tip.getBoundingClientRect(), above = a.top - b.height - 8 > 0;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2))}px`;
+  // Below all the money rows, so the counts and the lit stream stay readable.
+  if (on.matches(".out")) { tip.style.top = `${on.parentElement.getBoundingClientRect().bottom + 8}px`; return; }
+  tip.style.top = `${above ? a.top - b.height - 8 : a.bottom + 8}px`;
+};
+addEventListener("pointerover", label); addEventListener("focusin", label);
+addEventListener("scroll", () => { tip.hidden = true; }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape") tip.hidden = true; });
 
 /* Moving around */
 
-async function route(said) {
-  const [name = "", id] = location.hash.replace(/^#\/?/, "").split("/"), nav = document.querySelector(".top nav");
+const PAGES = { charges, rules: () => rules(), connections, settings };
+async function route() {
+  tip.hidden = true;
+  const [name, id] = location.hash.slice(1).split("/"), page = PAGES[name] ? name : "charges";
+  for (const a of document.querySelectorAll(".side nav a")) if (a.hash === `#${page}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  search.oninput = null;
   try {
-    if (name === "label") { nav.replaceChildren(); await labelScreen(); }
-    else {
-      shop ??= await load("/product");
-      const tab = TABS.some(([t]) => t === name) ? name : "charges", open = tally(await judged(), "ask");
-      nav.replaceChildren(...TABS.map(([t, text]) => { const a = link(`#${t}`, "", text); if (t === tab) a.setAttribute("aria-current", "page"); if (t === "decide" && open) a.append(el("b", "", String(open))); return a; }));
-      if (name === "chat" && shop.chats[id - 1]) await chatScreen(id);
-      else await { charges, decide: decideScreen, rules: () => rulesScreen(said), connections }[tab]();
-    }
-  } catch (problem) { console.error(problem); screen.replaceChildren(el("p", "fail", "This page could not load. Check that EarnedFee is still running, then reload.")); }
-  scrollTo(0, 0); screen.scrollTop = 0;
+    if (!shop) { screen.replaceChildren(bones()); shop = await ask("/product"); }
+    if (name === "chat" && chat(id)) await detail(id); else await PAGES[page]();
+  } catch (problem) {
+    console.error(problem);
+    screen.replaceChildren(el("div", "card empty", tile("alert"), el("p", "", "This page could not load. Check that EarnedFee is still running."), button("", () => location.reload(), "Reload")));
+  }
+  scrollTo(0, 0);
 }
-addEventListener("hashchange", () => route());
-addEventListener("resize", () => { if ($("talk")) hold(); });
-addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$("talk")) return;
-  if (e.target.matches("input")) { if (e.key === "Escape" || (e.key === "Enter" && e.target.id === "note")) e.target.blur(); return; }
-  if (e.key === "ArrowRight") $("next").click();
-  else if (e.key === "ArrowLeft") $("back").click();
-  else document.querySelectorAll("[data-a]")[Number(e.key) - 1]?.click();
-});
+for (const n of document.querySelectorAll("[data-icon]")) n.prepend(icon(n.dataset.icon));
+search.onkeydown = (e) => { if (e.key === "Enter" && search.oninput === null) location.hash = "#charges"; };
+addEventListener("hashchange", route);
 route();
