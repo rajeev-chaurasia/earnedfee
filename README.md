@@ -8,7 +8,7 @@ A polite "thank you" is not proof. EarnedFee reads the company's rules and the r
 - **Blocked:** stays off, with the reason
 - **To decide:** waits for a person
 
-![The month's charges, with the reason for every blocked one](docs/charges.png)
+![The month's bill: 96 chats pass the check, and only some of the money goes on to Stripe](docs/charges.png)
 
 ## How it works
 
@@ -48,7 +48,7 @@ flowchart TB
 
 | A charge and its proof | The company's rules |
 |---|---|
-| ![One charge with its rules and records](docs/wrong-charge.png) | ![The rules, with limits that can be edited](docs/rules.png) |
+| ![A blocked charge that stopped at a broken rule, with the missing step marked in the chat](docs/blocked.png) | ![A changed limit, with one wrong charge stopped and one fair charge lost](docs/rules.png) |
 
 ## Results
 
@@ -74,7 +74,7 @@ Each earned chat is sent to Stripe as one usage event on a monthly subscription.
 - A wrong charge is cancelled within Stripe's 24 hours, and corrected with a minus one after that.
 - Only test keys are accepted.
 
-![Chats and records go in, earned charges go to Stripe](docs/connections.png)
+![The Stripe connection, with Stripe's own total and the latest usage events](docs/connections.png)
 
 ## Run it
 
@@ -105,4 +105,4 @@ Run the tests with `npm test`.
 
 ## Sample data
 
-The sample chats are adapted from [SOPBench](https://github.com/Leezekun/SOPBench) by Zekun Li and others, shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conversation text and passwords were removed, names were made readable, and EarnedFee's proof was added.
+The sample chats are adapted from [SOPBench](https://github.com/Leezekun/SOPBench) by Zekun Li and others, shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Passwords were removed, names and codes were made readable, and EarnedFee's proof was added.
