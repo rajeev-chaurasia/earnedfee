@@ -29,6 +29,8 @@ const which = (r: Rule) => RULES.findIndex(([pattern]) => pattern.test(plain(r.q
 // Codes such as mayo_clinic_rochester read as names.
 const named = (s: string) => s.replace(/\b[a-z]+(_[a-z0-9]+)+\b/g, (code) => code.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" "));
 
+const grouped = (s: string) => s.replace(/\b\d{5,}\b|(?<=\$|amount |amount of )\d{4}\b/g, (n) => Number(n).toLocaleString("en-US"));
+
 const NAMES: Record<string, string> = { login_user: "sign_in", logout_user: "sign_out", internal_check_username_exist: "check_username", internal_check_provider_exists: "check_provider", internal_check_claim_exists: "check_claim", internal_get_interaction_time: "get_current_time" };
 const CHECKS = /^(sign|check|get)_/;
 // The systems answer in Python's notation, sometimes as (worked, answer).
@@ -61,6 +63,22 @@ const hidden = (text: string) => [...secrets].sort((a, b) => b.length - a.length
 const agents = [...new Set(data.chats.map((c) => c.agent))].sort();
 const checked = new Map<string, string>(lines("data/ledger.jsonl").filter((l) => l.run === "insurer-locked").map((l) => [l.id, l.at]));
 
+// The source's customers write like a form and share two names. words.txt says the same things the way people type, a little at a time, under a name of their own.
+// "|" starts a new message, ">>" is the agent asking and "<<" the answer.
+type Said = { who: "customer" | "agent"; text: string };
+const words = readFileSync("insurer/words.txt", "utf8").split(/^# /m).slice(1).map((block) => {
+  const [top, ...rest] = block.trim().split("\n"), said = new Map<number, Said[]>();
+  for (const line of rest) {
+    const [, n, text] = line.match(/^(\d+): (.+)$/)!;
+    said.set(Number(n), text.split(/ (?:>>|<<) /).map((part, i) => ({ who: i % 2 ? "agent" : "customer", text: part.split(" | ").join("\n") })));
+  }
+  return { name: top.replace(/^\d+ /, ""), said };
+});
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+// The figures, dates, claim numbers and policy types in a text, however they were typed.
+const facts = (text: string) => new Set(text.toLowerCase().replace(/(\d),(?=\d{3})/g, "$1").replace(/(\d(?:\.\d+)?) million/g, (_, n) => String(n * 1e6)).replace(/\d{4}-(\d\d)-(\d\d)/g, (_, m, d) => `${MONTHS[m - 1]}${Number(d)}`).replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d+)(, \d{4})?/g, "$1$2").match(/clm-\d+|[a-z]{3}\d{1,2}\b|\b\d{3,}|health\b|dental|vision|life|invalid/g) ?? []);
+
+const lost: string[] = [];
 const chats = (lines("data/runs/insurer-locked.jsonl") as { id: string; found: Finding }[]).sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ id, found }, n) => {
   const c = byId.get(id)!, pack = packs.get(sha(c.policy))!, waiting: string[] = [];
   const turns = c.turns.map((t): Turn | { n: number; who: string } => {
@@ -78,11 +96,37 @@ const chats = (lines("data/runs/insurer-locked.jsonl") as { id: string; found: F
   });
   const used = pack.filter((r) => which(r) >= 0).map((r) => ({ id: r.id, of: `r${which(r) + 1}`, limit: rules[which(r)].limit === null ? null : r.limit, check_first: r.check_first, mode: r.mode, ...(plain(r.quote) !== rules[which(r)].quote && { quote: plain(r.quote) }) }));
   for (const r of pack) if (which(r) < 0 && found.rules.some((f) => f.id === r.id && f.result !== "met")) throw new Error(`A rule that decided ${id} has no place in the list: ${r.text}`);
-  const customer = c.turns.map((t) => (t.who === "action" ? (t.input as Record<string, unknown>).username : undefined)).find((x) => typeof x === "string") ?? ["Henry Smith", "Zhang Jia Ming"].find((x) => c.turns.some((t) => "text" in t && t.text.includes(x))) ?? "Not given";
-  return { key: String(n + 1), customer, agent: `Agent ${"ABCDEFGH"[agents.indexOf(c.agent)]}`, checked_at: checked.get(id)!, solved: data.official[id], state: decide(found, pack, c.turns).state, turns, found: { ...found, requests: found.requests.map((r) => ({ ...r, request: named(r.request), note: named(r.note) })), rules: found.rules.filter((f) => used.some((u) => u.id === f.id)).map((f) => ({ ...f, note: named(f.note) })) }, rules: used };
+  const { name: customer, said } = words[n], renamed = (text: string) => text.replace(/Henry Smith|Zhang Jia Ming/g, customer).replace(/\bHenry\b/g, customer.split(" ")[0]);
+  const shown: Record<string, unknown>[] = [], moved = new Map<number, number>(), split = new Map<number, Said[]>();
+  for (const t of turns as (Record<string, unknown> & { n: number; who: string; text: string })[]) {
+    if (t.who !== "customer") {
+      moved.set(t.n, shown.push({ ...JSON.parse(renamed(JSON.stringify(t))), n: shown.length + 1, ...(t.who === "agent" && { text: renamed(t.text).replace(/\*\*|`/g, "").replace(/\b(mayo|johns|kaiser|cleveland)_\w+/g, named) }) }));
+      continue;
+    }
+    const parts = said.get(t.n);
+    if (!parts) throw new Error(`Chat ${n + 1} has no words for turn ${t.n}`);
+    moved.set(t.n, shown.length + parts.length);
+    split.set(t.n, parts);
+    for (const p of parts) shown.push({ n: shown.length + 1, ...p });
+  }
+  // The agent acted on what the customer had told it by then, so all of that must still be said before the action.
+  const told = (list: { who: string; n: number; text?: string }[], by: number) => facts(list.filter((t) => t.who === "customer" && t.n < by).map((t) => t.text).join("\n"));
+  for (const t of turns) if (t.who === "action") {
+    const was = told(turns as never, t.n), now = told(shown as never, moved.get(t.n)!);
+    for (const x of facts(JSON.stringify(t))) if (was.has(x) && !now.has(x)) lost.push(`${n + 1}: ${x}`);
+  }
+  // Proof that was in one long message now sits in the part that gives the same figure, or else the policy type.
+  const place = (turn: number, figure = "") => {
+    const parts = split.get(turn); if (!parts) return moved.get(turn) ?? 0;
+    const at = (wanted: string[]) => parts.findIndex((p) => p.who === "customer" && wanted.some((x) => facts(p.text).has(x))), i = [at([...facts(figure)]), at(["health", "dental", "vision"]), parts.length - 1].find((x) => x >= 0)!;
+    return moved.get(turn)! - parts.length + 1 + i;
+  };
+  return { key: String(n + 1), customer, agent: `Agent ${"ABCDEFGH"[agents.indexOf(c.agent)]}`, checked_at: checked.get(id)!, solved: data.official[id], state: decide(found, pack, c.turns).state, turns: shown, found: { ...found, requests: found.requests.map((r) => ({ ...r, evidence_turn: place(r.evidence_turn), request: renamed(grouped(named(r.request))), note: renamed(named(r.note)) })), rules: found.rules.filter((f) => used.some((u) => u.id === f.id)).map((f) => ({ ...f, evidence_turn: place(f.evidence_turn, f.left), action_turn: place(f.action_turn), note: renamed(named(f.note)) })) }, rules: used };
 });
+if (lost.length) throw new Error(`Facts missing from the reworded chats: ${[...new Set(lost)].join(", ")}`);
 const left = JSON.stringify(chats);
 if ([...secrets].some((x) => left.includes(x)) || left.match(PASSWORD)) throw new Error("A password is still in the sample");
+if (/Henry|Smith|Zhang Jia|stubborn/.test(left)) throw new Error("A name or line from the test script is still in the sample");
 const source = { name: "SOPBench", authors: "Zekun Li and others", link: "https://github.com/Leezekun/SOPBench", licence: "CC BY 4.0", licence_link: "https://creativecommons.org/licenses/by/4.0/" };
 writeFileSync("app/sample.json", `${JSON.stringify({ source, rules, chats })}\n`);
 const charged = chats.filter((c) => c.state === "charge");

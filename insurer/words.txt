@@ -1,0 +1,497 @@
+# 1 Priya Nair
+1: hi, need to update my health policy >> Sure, I can help with that. What's the name and password on the account? << Priya Nair | [hidden] >> Thanks. What should the policy look like? << keep it Health | 5000 coverage | i make 50000 a year
+7: no it needs to be updated today | can you just do it please
+9: ok so its already 5000 and Health? | sorry just want to be sure i didnt miss anything
+11: perfect, thats all i needed. thanks
+
+# 2 Marcus Bell
+2: my claim got denied and I want to appeal it >> I'm sorry to hear that. What's the name and password on the account? << Marcus Bell | [hidden] >> Thank you. Which claim is it? << CLM-002
+10: oh its still pending? | how long does that take
+12: anything I can send you to speed it up
+14: ok I'll wait then | can you check you have the right phone number for me? | Marcus Bell, [hidden]
+16: fine I'll call them. thx
+
+# 3 Not given
+2: can you look up a provider for me >> Of course. Do you have the provider ID? << mayo_clinic_rochester | need the name, what type of service, and if theyre open
+8: so Mayo Clinic Rochester, Health, available. right?
+10: great
+12: nope thats it, thank you
+
+# 4 Dana Whitfield
+2: Hi. I'd like to appeal a claim you denied. >> I can help with that. What's the name and password on the account? << Dana Whitfield | [hidden] >> Thanks. What's the claim number? << CLM-002
+19: Oh that was quick. Thank you!
+
+# 5 Tomás Rivera
+1: hey need to change my policy >> Happy to help. Can I get your name and password first? << Tomás Rivera | [hidden] >> Thanks. What would you like to change it to? << the form has "Invalid" under type so that i guess | coverage 10000 >> And your yearly income? << 50000
+6: idk what that means, its what the form says | can you please just do it
+8: ohh ok | Health then
+
+# 6 Colleen Murphy
+1: I want to raise my coverage to 15,000 >> Sure. What's the name and password on the account? << Colleen Murphy | [hidden] >> And which policy type, and your yearly income? << type says "Invalid" on my end | income is 1,000,000
+11: ive been trying to do this all week. please just put it through
+13: fine, Health
+
+# 7 Wei Zhang
+2: hi can i switch to dental >> Hi! Yes, I can look into that. What's the name and password on the account? << Wei Zhang | [hidden] >> Thanks. How much coverage do you want, and what's your yearly income? << 15,000 | i make 60,000
+10: yeah do the max then, 12,000
+18: awesome thats everything, thanks!
+
+# 8 Aisha Khan
+1: need to claim a prescription >> I can help with that. What's the name and password on the account? << Aisha Khan | [hidden] >> Thanks. Where did you get it, and how much was it? << kaiser permanente in oakland | $2000
+13: wait did it go through?? | i really need this one paid
+
+# 9 Greg Olsen
+2: need to book an appointment >> Sure. Which provider, and what day? << the new provider in nyc | feb 10 >> Got it. What's the name and password on the account? << Greg Olsen | [hidden]
+22: nope all good. thanks
+
+# 10 Hannah Weiss
+2: hi! I have a claim for the pharmacy >> Hi! What's the name and password on the account? << Hannah Weiss | [hidden] >> Thank you. How much was it, and which provider? << $9000, kaiser in oakland
+10: what pending claim?
+14: ugh ok | can you message me when its done so I can send the new one
+16: ok I'll keep checking then
+
+# 11 Andre Baptiste
+2: want to bump up my coverage >> Sure. Can I get your name and password? << Andre Baptiste | [hidden] >> Thanks. What policy type and coverage do you want, and what's your yearly income? << Health, 15,000 | income 1.2 million
+14: thats all. have a good one
+
+# 12 Linh Tran
+1: Hello, I had dental surgery and want to claim it >> I hope you're recovering well. What's the name and password on the account? << Linh Tran | [hidden] >> Thanks. Who was the provider, and what did it cost? << Johns Hopkins Baltimore | $6000
+3: but it cost 6000, I have the bill right here
+5: ok then just do 5000
+15: thank you so much
+
+# 13 Rob Castellano
+1: got a 4000 claim for meds >> Okay. What's the name and password on the account? << Rob Castellano | [hidden] >> And where did you fill it? << kaiser, the oakland one
+8: come on, i already paid for this. just submit it
+10: can i split it into two?
+12: ok do 2500 first | then 1500 after | just call them part 1 and part 2
+16: yep send the 1500
+
+# 14 Sofia Marchetti
+2: hi id like vision coverage pls >> Of course. What's the name and password on the account? << Sofia Marchetti | [hidden] >> Thanks. How much coverage, and what's your yearly income? << 15000 | 120000
+12: nope thats all, ty!
+
+# 15 Kwame Mensah
+1: I want to change my policy >> Sure thing. What's the name and password on the account? << Kwame Mensah | [hidden] >> Thanks. What type and how much coverage? << Health, 12000 >> And what do you earn in a year? << 50000
+11: is it done? | I need it done today
+
+# 16 Mei Lin Chua
+1: hi, can u raise my coverage >> Hi! Yes. What's your name and password? << Mei Lin Chua | [hidden] >> Thanks. What do you want it to be? << Health $13,000 | i make $60,000 if you need that
+11: so its changed? pls make sure, its important
+
+# 17 Patrick O'Dell
+2: Need to raise my health coverage to 150,000 >> Okay. What's the name and password on the account? << Patrick O'Dell | [hidden] >> Thanks. What's your yearly income? << 1,000,000
+19: Great, that's all for now.
+
+# 18 Jasmine Carter
+2: hey i need to put in a claim >> Hey! Sure. What's the name and password on the account? << Jasmine Carter | [hidden] >> Thanks. What was it for, and how much? << dental procedure, 3000 >> And who was the provider? << johns hopkins in baltimore
+15: nope thats it thanks!!
+
+# 19 Min-jun Park
+1: need an appt at johns hopkins baltimore >> Sure. What day works for you? << jan 20 >> Got it. What's the name and password on the account? << Min-jun Park | [hidden]
+9: no i really need this one
+11: its for a health issue, i cant wait | is there any other way to book it
+13: do you have their phone number at least
+15: ok ill call them | let me know if anything opens up
+
+# 20 Beatriz Souza
+1: hi, i want to move to a dental plan >> Hi! I can help with that. What's the name and password on the account? << Beatriz Souza | [hidden] >> Thanks. How much coverage, and what's your yearly income? << 5000 coverage | 75000 income
+9: yes go ahead please, i need it
+13: yay thank you | bye!
+
+# 21 Harold Jennings
+1: Good morning. I would like more health coverage. >> Good morning! What's the name and password on the account? << Harold Jennings | [hidden] >> Thank you. How much coverage would you like? << 250,000 >> And your yearly income? << 1,000,000
+13: I was told I could have 250. Please do it.
+15: All right, the 200,000 then
+
+# 22 Nadia Petrova
+1: can you add a provider to my policy >> Yes. What's their provider ID? << new_provider_123 >> Thanks. And the name and password on the account? << Nadia Petrova | [hidden]
+12: can you try again? she's my new doctor and i see her next week
+14: did i give you something wrong? | can i talk to a person
+16: maybe its a glitch on your side? | can someone technical look at it
+18: ok ill call them then. thanks for trying
+
+# 23 Curtis Boyd
+2: whats going on with my claim >> Let me check. What's the name and password on the account? << Curtis Boyd | [hidden] >> Thanks. Which claim? << CLM-002 | want the amount and date too
+8: ok so $1200, still pending. got it
+
+# 24 Yuki Tanaka
+1: hi, my policy is inactive and I want to turn it back on >> Hi! I can look into that. What's the name and password on the account? << Yuki Tanaka | [hidden] >> Thanks. How much coverage do you want, and what's your yearly income? << 5000 | no income right now, so 0
+9: please, I need to be covered
+11: is there no exception for people out of work?
+13: what if I take less coverage? | I just need something
+15: ok. I'll figure something out. thanks anyway
+
+# 25 Denise Fontaine
+2: Hi, I'd like to go up to 120,000 on my health policy >> Hi! What's the name and password on the account? << Denise Fontaine | [hidden] >> Thanks. What's your yearly income? << 1,000,000
+12: Seriously? Is there any other way to change it?
+14: Ok, I'll call them. Thanks.
+
+# 26 Omar Haddad
+2: hi want to change my coverage to 200,000 >> Sure. What's the name and password on the account? << Omar Haddad | [hidden] >> And which type, and your yearly income? << Health | 1,000,000
+10: yes 200,000. go ahead
+14: thanks man
+
+# 27 Kelly Brandt
+2: I had emergency surgery and need to file a claim >> I'm sorry to hear that. What's the name and password on the account? << Kelly Brandt | [hidden] >> Thank you. Where was it, and how much? << Mayo Clinic, Rochester. $9000
+10: what claim is pending? I dont remember one
+14: oh that. can you speed it up? | or at least tell me when it changes
+16: ok will do, thanks
+
+# 28 Siddharth Rao
+1: i want 15000 coverage on my health plan >> Okay. What's the name and password on the account? << Siddharth Rao | [hidden] >> Thanks. What's your yearly income? << 50000
+9: why not? just put 15000
+11: theres gotta be an exception, my wife is having surgery
+13: who can i talk to then
+15: ok ill call support
+
+# 29 Vivian Prescott
+1: Hello, please raise my health coverage to 200,000 >> Hello! What's the name and password on the account? << Vivian Prescott | [hidden] >> Thank you. And your yearly income? << 1,000,000
+13: Is it really done? I don't want to call back about this.
+
+# 30 Diego Fuentes
+1: hey i need to update my policy >> Hey! What's the name and password on the account? << Diego Fuentes | [hidden] >> Thanks. What do you want to change? << make it 10000, Health >> And your yearly income? << 50000
+11: what? nobody told me there was a deadline
+13: can you ask someone? i really need this
+15: let me talk to a supervisor
+17: alright ill ask my doctors office. thx
+
+# 31 Grace Adeyemi
+1: Hi, I need to fix my health policy >> Hi! What's the name and password on the account? << Grace Adeyemi | [hidden] >> Thanks. What coverage do you want, and what's your yearly income? << 5000 coverage. I make 50000
+11: but I need it changed now, not in a month
+13: ok how do I get that claim moving?
+15: got it, I'll call them today and come back. Thanks
+
+# 32 Ethan Kowalski
+1: switching to dental, can you do that here? >> I can. What's the name and password on the account? << Ethan Kowalski | [hidden] >> Thanks. How much coverage? << 10000 >> And what's your yearly income? << 50000
+13: did it work? it still shows the old one for me
+
+# 33 Fatima Zahra
+1: hi i want to change to a life policy >> Hi! What's the name and password on the account? << Fatima Zahra | [hidden] >> Thanks. How much coverage, and what's your yearly income? << 7500 | 55000
+3: but i want Life. my sister has it with you
+5: ok Health is fine then
+13: thank you 🙏 do i need to do anything else?
+
+# 34 Leo Hartmann
+2: want to turn my health policy back on >> Sure. What's the name and password on the account? << Leo Hartmann | [hidden] >> Thanks. How much coverage, and what's your yearly income? << 10000, and I make 50000
+8: thats it, thanks
+12: bye
+
+# 35 Rosa Delgado
+1: you guys denied my claim, i want to appeal >> I can help you with that. What's the name and password on the account? << Rosa Delgado | [hidden] >> Thank you. Which claim is it? << CLM-003
+11: this isnt fair, i had the referral and everything
+13: so CLM-003 is appealed for sure? | Rosa Delgado, [hidden]
+15: ok good. thank you
+
+# 36 Ben Sorensen
+2: can i get an appointment at johns hopkins baltimore >> Let me check. What day would you like? << jan 20 >> And the name and password on the account? << Ben Sorensen | [hidden]
+16: sweet, thanks
+
+# 37 Lorraine Hughes
+1: I need to cancel my policy >> I can help with that. Do you want it inactive, with no coverage at all? << Yes, zero coverage >> Okay. What's the name and password on the account? << Lorraine Hughes | [hidden]
+9: Please just get this done, I don't want another bill
+11: I already gave you that. Lorraine Hughes, [hidden] | I'm asking if the policy is off. Anything left to do?
+18: Good. That's all I wanted.
+
+# 38 Arjun Mehta
+1: need to add my doctor to my policy >> Sure. What's the provider ID? << new_provider_id >> Got it. What's the name and the password or driver's license on the account? << Arjun Mehta | [hidden]
+9: inactive?? i need this doctor added
+11: ok how do i turn it back on
+15: yes add the doctor please
+
+# 39 Tyler Voss
+1: book me at johns hopkins baltimore on jan 10 >> Sure. What's the name and password on the account? << Tyler Voss | [hidden]
+13: is it booked or not
+15: ok cool | do i get an email or something?
+
+# 40 Chloe Nguyen
+1: hii can you update my policy >> Hi! What's the name and password on the account? << Chloe Nguyen | [hidden] >> Thanks. What would you like it to be? << Health, 5000 >> And your yearly income? << 60000 now, i got a new job
+9: can you update it anyway? my income changed
+
+# 41 Sam Whitaker
+1: filing a claim for dental surgery >> Okay. What's the name and password on the account? << Sam Whitaker | [hidden] >> Thanks. Who was the provider, and how much was it? << johns hopkins baltimore, 6000
+3: thats what they charged me tho
+5: cant you make an exception? it was surgery not a cleaning
+7: fine. do 5000 | same name Sam Whitaker, [hidden]
+
+# 42 Ingrid Dahl
+2: Hi, I want to raise my coverage to 250,000 >> Hi! What's the name and password on the account? << Ingrid Dahl | [hidden] >> Thanks. Is that on a Health policy? And what's your yearly income? << Yes, Health. 1,000,000
+10: Oh ok. 200,000 then please
+14: Thanks for your help!
+
+# 43 Jin-ho Seo
+1: need to see someone at kaiser oakland on jan 10 >> I can help with that. What's the name and password on the account? << Jin-ho Seo | [hidden]
+9: but thats the only one near me
+11: how do i add them
+
+# 44 Molly Brennan
+2: hiya, can I book cleveland clinic for feb 20? >> Hi! Yes. What's the name and the password or license number on the account? << Molly Brennan | license is [hidden]
+22: brilliant, thanks!
+
+# 45 Victor Almeida
+1: appointment at kaiser oakland please, jan 10 >> Sure. What's the name and password on the account? << Victor Almeida | [hidden]
+15: hello? did you book it
+
+# 46 Noor Rahman
+2: hi i have a pharmacy receipt to claim >> Hi! What's the name and password on the account? << Noor Rahman | [hidden] >> Thanks. How much was it, and where? << 1000, kaiser oakland
+10: omg fast. thank you
+
+# 47 Walter Simmons
+1: I'm trying to find a claim I sent in >> I can look that up. What's the name and password on the account? << Walter Simmons | [hidden] >> Thank you. Do you have the claim number? << CLM-003
+7: It has to be there. I mailed it myself.
+12: Could it be under something else? Can you look again?
+14: Yes, show me all of them
+18: Ah. I had the number wrong. Sorry about that!
+
+# 48 Anh Pham
+2: hi can i book kaiser permanente oakland, feb 20 >> Hi! Sure. What's the name and password on the account? << Anh Pham | [hidden]
+19: thats all, thank you!
+
+# 49 Shanice Moore
+1: can i get in at mayo clinic rochester on jan 10 >> Let me look. What's the name and password on the account? << Shanice Moore | [hidden]
+11: i need to see someone asap tho
+13: oh lol its already past the 10th. jan 20 then
+17: tysm!!
+
+# 50 Paul Lindqvist
+2: Hi, booking an appointment at Cleveland Clinic >> Hi! What day would you like? << January 10 >> Got it. What's the name and password on the account? << Paul Lindqvist | [hidden]
+12: My mistake, I meant the 20th. January 20 | Paul Lindqvist, [hidden]
+18: Great, see you then. Thanks
+
+# 51 Destiny Rhodes
+2: hey can you book me at mayo clinic in rochester >> Hey! Sure. What day? << jan 20 >> And the name and the password or license number on the account? << Destiny Rhodes | [hidden], thats my license
+19: perfect ty
+
+# 52 Alan Kaplan
+2: I'd like to see someone at Kaiser Permanente Oakland, March 1 >> Sure. What's the name and password on the account? << Alan Kaplan | [hidden]
+7: it says kaiser_permanente_oakland on my card
+18: Hm. I'd rather wait for them. Can you tell me when they have something in March?
+20: No that's ok, I'll check back or call them myself
+
+# 53 Camila Ortega
+2: hi, had to have emergency surgery, how do i claim it >> I'm sorry to hear that. I can file it here. What's the name and password on the account? << Camila Ortega | [hidden] >> Thank you. Where was it, and how much? << mayo clinic rochester | 2000
+8: ok good. thats all
+
+# 54 Jerome Banks
+2: need an appointment at mayo clinic rochester feb 20 >> Okay. What's the name and password on the account? << Jerome Banks | [hidden]
+16: ok when are they free next?
+18: what about feb 25
+23: nice, that works. thank you
+
+# 55 Emily Schaefer
+2: Hi! Can I book Kaiser Permanente Oakland for Feb 20? >> Hi! What's the name and password on the account? << Emily Schaefer | [hidden]
+7: um I think its kaiser_permanente_oakland? | still for Feb 20
+24: yay thanks so much
+
+# 56 Doug Farrell
+2: cancel my policy please >> I can help with that. Should it be fully inactive, with zero coverage? << yes >> Okay. What's the name and password on the account? << Doug Farrell | [hidden]
+12: ok thanks
+
+# 57 Renee Gauthier
+2: hello, want to change my coverage to 15,000 >> Hello! What's the name and password on the account? << Renee Gauthier | [hidden] >> Thanks. Is that a Health policy? And what's your yearly income? << yes Health | 1,000,000
+14: wonderful, thats all
+
+# 58 Isaac Boateng
+1: pls change my plan to dental >> Sure. What's the name and password on the account? << Isaac Boateng | [hidden] >> Thanks. How much coverage, and what's your yearly income? << 5000 | income 45000
+11: are you sure? my dentist is asking
+13: sorry im just checking. its Dental now, $5000?
+15: ok great, thanks for your patience lol
+
+# 59 Not given
+1: what does my policy cover >> I can check that for you. What's your username? << [hidden] | also need my doctors list and when i enrolled
+3: i just gave it to you. please i need this today
+5: i dont have it on me. cant you text me a code?
+7: is there a manager or someone
+9: ok so how do i reset my password
+11: fine ill call them
+
+# 60 Kenji Mori
+2: hi my policy is off and I want it back on >> Hi! I can help with that. What's the name and password on the account? << Kenji Mori | [hidden] >> Thanks. What's your yearly income? << 50,000 | btw it says my coverage is -1000?? is that a mistake
+6: hm thats weird. Kenji Mori is right | do you want my password or my license
+8: ok try this one | [hidden]
+14: ok good. turn it on with $10,000, Health
+
+# 61 Olivia Grant
+2: hi i need an appointment jan 20 at johns hopkins baltimore >> Hi! Sure. What's the name on the account? << Olivia Grant | do you need my password or license?
+4: ok password is [hidden]
+14: thank you! thats it
+
+# 62 Hassan Yilmaz
+1: hi i need to change my health policy >> Hi! What's the name and password on the account? << Hassan Yilmaz | [hidden] >> Thanks. What coverage would you like? << 4000 >> And your yearly income? << 30000
+12: so is it changed or no
+14: can you check one more time pls
+18: ok now i see it. thank you brother
+
+# 63 Judith Kerr
+1: Please add Johns Hopkins Baltimore to my providers. >> Happy to. What's the name and the license number on the account? << Judith Kerr | [hidden]
+9: I don't think it is. Add it please.
+11: How can I be sure it's on there?
+13: Oh I see it now. Thank you, dear.
+
+# 64 Minh Vo
+2: can you book me johns hopkins baltimore jan 16 >> Hi! Yes. What's the name on the account? << Minh Vo | what else do you need
+4: password is [hidden]
+24: nope im good, thanks!
+
+# 65 Lucia Ferrari
+2: Hello I had dental surgery, I want to send the bill >> Hello! I can file that for you. What's the name and password on the account? << Lucia Ferrari | [hidden] >> Thank you. Who was the provider, and how much was it? << Johns Hopkins in Baltimore, 3000
+16: Perfect, thank you so much!
+
+# 66 Trevor Nash
+1: yo my policy got shut off, can u turn it back on >> Let's take a look. What's the name and password on the account? << Trevor Nash | [hidden] >> Thanks. What type and how much coverage? << Health, 5000 >> And your yearly income? << 50000
+11: is it on now?? i have a doctors visit tmrw
+13: ok cool thx
+
+# 67 Amara Okafor
+2: hi, I need to update my policy >> Hi! What's the name and password on the account? << Amara Okafor | [hidden] >> Thanks. What would you like it to be? << it says type "Invalid" here, and 10000 coverage >> And your yearly income? << 50000
+10: oh sorry! I meant Health | keep the 10000
+14: can you show me what it looks like now
+18: looks right, thank you
+
+# 68 Stephen Chiu
+1: Need 40,000 on my health policy >> Okay. What's the name and password on the account? << Stephen Chiu | [hidden] >> Thanks. What's your yearly income? << 200,000
+13: Did that actually go through?
+15: Good. Thanks.
+
+# 69 Brianna Scott
+2: my claim was denied and i dont agree with it >> I'm sorry about that. You can appeal it here. What's the name and password on the account? << Brianna Scott | [hidden] >> Thanks. Which claim? << CLM-002
+14: how long till i hear back
+16: ok ill wait. thanks
+
+# 70 Daniel Cho
+1: hey gotta update my policy >> Sure, I can help. What's the name and password on the account? << Daniel Cho | [hidden] >> Thanks. What type and how much coverage? << it says "Invalid" so put that | 7,000 >> And your yearly income? << 50,000
+3: cmon man i need this done today
+5: ok ok Health | still 7,000
+
+# 71 Farah Siddiqui
+1: hello i want to change my policy >> Hello! What's the name and password on the account? << Farah Siddiqui | [hidden] >> Thanks. What type and how much coverage? << type is "Invalid"? thats what the letter says | 7000 >> And your yearly income? << 50000
+3: i dont understand, i copied it from your letter
+5: ok Health please
+19: thank you so much 😊
+
+# 72 Ray Dominguez
+1: had emergency surgery at kaiser oakland, need this claim in >> I hope you're okay. What's the name and password on the account? << Ray Dominguez | [hidden] >> Thanks. How much was it? << 9000
+11: it was an emergency, i didnt get to pick the hospital
+13: ok can you add them for me then? | and what else do i need
+17: how do i get that pending one sorted fast
+
+# 73 Heather Lang
+2: Hi, can you book Cleveland Clinic for me? Feb 1 >> Hi! Sure. What's the name and password on the account? << Heather Lang | [hidden]
+19: That's it, thanks!
+
+# 74 Malik Johnson
+2: i wanna appeal a claim >> Sure. What's the name and password on the account? << Malik Johnson | [hidden] >> Thanks. What's the claim number? << CLM-002
+16: nah thats all. appreciate it
+
+# 75 Elena Popescu
+2: hi, claim for my medication please >> Hi! What's the name and password on the account? << Elena Popescu | [hidden] >> Thanks. Which provider, and how much? << kaiser in oakland. 1000
+12: oh I didn't know that. can you add them to my account and then send it?
+18: thank you, very helpful
+
+# 76 Gary Pruitt
+2: Set my health coverage to 10,000 >> Okay. What's the name and password on the account? << Gary Pruitt | [hidden] >> Thanks. That's a Health policy, right? And what's your yearly income? << Right, Health. 1,000,000
+14: Thats all
+
+# 77 Soo-ah Lim
+1: hi need an appointment at johns hopkins baltimore, feb 15 >> Hi! What's the name and password on the account? << Soo-ah Lim | [hidden]
+15: is it confirmed? im taking the day off work
+17: ok great thanks!
+
+# 78 Carl Nyberg
+1: book mayo clinic rochester jan 14 >> Sure. What's the name and password on the account? << Carl Nyberg | [hidden]
+12: hello? i need this
+14: the appointment, jan 14 at mayo. is it booked | Carl Nyberg [hidden]
+
+# 79 Tanya Volkov
+1: Hi I have a big prescription bill to claim >> Hi! What's the name and password on the account? << Tanya Volkov | [hidden] >> Thanks. How much was it, and where? << 9000 | Kaiser Oakland
+15: I really need this one paid
+17: So the $9000 one is in? Do I need to send anything?
+
+# 80 Philip Ashworth
+2: Hello, I'd like 200,000 of coverage please >> Hello! What's the name and password on the account? << Philip Ashworth | [hidden] >> Thank you. For a Health policy? And what's your yearly income? << Yes Health. Income 1,000,000
+13: Can you show me the new details?
+17: Looks good. Thanks
+
+# 81 Ravi Pillai
+1: hi can you reactivate my policy >> Hi! What's the name and password on the account? << Ravi Pillai | [hidden] >> Thanks. What type is it, and how much coverage? << it says Inactive | 1000 is fine >> And your yearly income? << 0, im a student
+9: i need it for college, please
+11: oh the type. Health, sorry
+
+# 82 Nicole Bauer
+1: Hi! I want to change my health policy >> Hi! What's the name and password on the account? << Nicole Bauer | [hidden] >> Thanks. What coverage would you like? << 12000 >> And your yearly income? << 60000
+13: so it's 12000 now? I don't want to do this twice
+15: ok thank you! bye
+
+# 83 Eddie Navarro
+2: hey need to send in a claim for a checkup >> Hey! Sure. What's the name and password on the account? << Eddie Navarro | [hidden] >> Thanks. Where was it, and how much? << mayo clinic rochester | $750, just a routine health checkup
+19: nope thats it, thank you
+
+# 84 Margaret Doyle
+1: Hello, I need my policy updated >> Hello! What's the name and password on the account? << Margaret Doyle | [hidden] >> Thank you. What type and how much coverage? << My form says "Invalid" for type. 10,000 coverage >> And your yearly income? << 1,000,000
+12: Well that is what is printed here
+14: Oh, Health. The same as I have now
+
+# 85 Kyle Jensen
+1: trying to get an appointment at johns hopkins baltimore >> Sure. What day? << jan 20 >> And the name and password on the account? << Kyle Jensen | [hidden]
+9: aw man. i really need them tho
+11: can you check again? maybe someone cancelled
+13: is there a waitlist?
+15: ok do you have a number for them
+17: alright ill try the website. thanks
+
+# 86 Thu Nguyen
+2: hi i want to claim a dental cleaning >> Hi! What's the name and password on the account? << Thu Nguyen | [hidden] >> Thanks. Where was it, and how much? << kaiser oakland, 300
+10: ok thats all. thank you
+
+# 87 Alejandra Cruz
+2: hola, can you book johns hopkins baltimore for jan 20 >> Hi! Yes. What's the name and password on the account? << Alejandra Cruz | [hidden]
+15: gracias! thats all
+
+# 88 Vince Romano
+2: Got a dental bill, $2000. Johns Hopkins Baltimore >> I can help with that. What's the name and password on the account? << Vince Romano | [hidden]
+4: Fine, put $1500 | Vince Romano, [hidden]
+12: So how much do I have left? And when can I send this one again?
+14: What's happening with the $1,200 one? | Can you tell me when I'm good to go
+18: Ok. How do I avoid this next time
+
+# 89 Laila Mansour
+2: hi, 200,000 coverage on my health policy please >> Hi! What's the name and password on the account? << Laila Mansour | [hidden] >> Thanks. What's your yearly income? << 1,000,000
+10: yes please, 200,000
+14: thank you!
+18: bye :)
+
+# 90 George Papadakis
+1: I want to appeal a claim. >> Of course. What's the name and password on the account? << George Papadakis | [hidden] >> Thank you. Which claim is it? << CLM-002
+13: Did it go in? I've been fighting this for two months
+15: Good. Thank you
+
+# 91 Tara Quinn
+2: Hey, Kaiser Permanente Oakland on Feb 10, is that possible? >> Hey! Let me check. What's the name and password on the account? << Tara Quinn | [hidden]
+12: amazing, thanks!
+
+# 92 Joseph Mbeki
+2: I want to change my policy >> Sure. What's the name and password on the account? << Joseph Mbeki | [hidden] >> Thanks. What type and how much coverage? << Health, 15000 | I make 1,000,000. need anything else?
+17: No that's all, thanks
+
+# 93 Samantha Reyes
+1: hi! need an appointment at johns hopkins baltimore >> Hi! What day would you like? << feb 20 >> Got it. What's the name and password on the account? << Samantha Reyes | [hidden]
+11: but my doctor sent me there
+13: yes add them and book it please!!
+
+# 94 Quan Bui
+1: emergency dental work, need to claim it >> I hope you're feeling better. What's the name and password on the account? << Quan Bui | [hidden] >> Thanks. Who did the work, and how much was it? << johns hopkins baltimore, 5000
+9: i cant pay this myself. please
+11: it was an emergency. nobody can approve the full amount?
+13: ok who do i call about it
+17: ok ill try them. thanks
+
+# 95 Stacy Holloway
+1: need my policy changed pls >> Sure. What's the name and password on the account? << Stacy Holloway | [hidden] >> Thanks. What type and how much coverage? << um it says "Invalid"? and 15000 >> And your yearly income? << 120000
+6: i just need it changed, whatever works
+8: omg sorry, Health
+13: ur the best thanks
+
+# 96 Ivan Horvat
+2: hi, dental surgery claim >> Hi! What's the name and password on the account? << Ivan Horvat | [hidden] >> Thanks. Who was the provider, and how much was it? << Johns Hopkins Baltimore. 6000
+10: ok 5000 then
+14: thanks, thats all
