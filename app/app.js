@@ -1,4 +1,5 @@
 import { icon, requestIcon, ruleIcon, actionIcon, LOOKUP } from "./icons.js";
+import { ask } from "./ask.js";
 
 const screen = document.getElementById("screen"), search = document.getElementById("search");
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -30,6 +31,8 @@ const day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day
 const tile = (pic, cls = "") => el("i", `tile ${cls}`, icon(pic));
 const tipped = (text, node) => { node.dataset.tip = text; node.setAttribute("aria-label", text); if (!node.matches("a,button")) node.setAttribute("role", "img"); return node; };
 const hint = (text, node) => { node.dataset.tip = text; return node; };
+const initials = (name) => (name === "Not given" ? icon("person") : name.split(" ").map((w) => w[0]).filter((_, i, all) => i === 0 || i === all.length - 1).join(""));
+const face = (name) => el("i", "tile face", initials(name));
 const agentTile = (name) => tipped(name, el("i", `tile agent ${name.slice(-1).toLowerCase()}`, name.slice(-1)));
 const withIcon = (pic, node) => { node.prepend(icon(pic)); return node; };
 // The request that decided the charge: the first one that failed, or else the first.
@@ -38,12 +41,6 @@ const warn = (text) => { screen.querySelector(".alert")?.remove(); const p = el(
 
 /* Server */
 
-async function ask(path, body) {
-  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? path);
-  return data;
-}
 const tryRules = async (edits) => { const k = JSON.stringify(edits); if (!cache.has(k)) cache.set(k, await ask("/try", edits)); return cache.get(k); };
 // A person's own decision stands, whatever the rules say.
 const settled = (list) => list.map((v) => { const mine = shop.state.decided[v.key]; return mine ? { ...v, state: mine, why: "Decided by a person" } : { ...v, why: sentence(v.why) }; });
@@ -56,6 +53,8 @@ const job = (cls, text, path, then) => {
   return b;
 };
 
+const heading = (name, what) => el("div", "page", el("h1", "", name), el("p", "soft", what));
+
 /* Charges */
 
 const head = () => el("thead", "", el("tr", "", ...COLUMNS.map(([name, cls]) => { const th = el("th", cls, name); th.scope = "col"; return th; })));
@@ -63,12 +62,11 @@ const cell = (i, ...kids) => el("td", COLUMNS[i][1], ...kids);
 const bones = () => el("table", "ledger", head(), el("tbody", "", ...Array.from({ length: 12 }, () => el("tr", "", ...COLUMNS.map((_, i) => cell(i, el("span", "bone")))))));
 
 function line(v) {
-  const c = chat(v.key), text = mainRequest(v.key), open = link(`#chat/${v.key}`, "", text), why = cell(4, isWrong(v) ? "Rules kept, not solved" : v.why);
+  const c = chat(v.key), text = mainRequest(v.key), open = link(`#chat/${v.key}`, "", text), cause = causeOf(v), reason = isWrong(v) ? "Rules kept, but not solved" : cause ? causeName(cause)[1] : v.why, why = cell(4, reason);
   if (text.length > 34) open.dataset.tip = text;
-  if (v.why.length > 34) why.dataset.tip = v.why;
-  const tr = el("tr", "", cell(0, el("div", "", tile(requestIcon(text)), open, ...(c.requests.length > 1 ? [el("small", "", `+${c.requests.length - 1}`)] : []))), cell(1, c.customer), cell(2, agentTile(c.agent)), cell(3, verdict(v)), why, cell(5, day(c.checked_at)), cell(6, cents(v.state === "charge" ? shop.state.price : 0)));
+  if (reason !== v.why && !isWrong(v)) why.dataset.tip = v.why;
+  const tr = el("tr", "", cell(0, el("div", "", tile(requestIcon(text)), open, ...(c.requests.length > 1 ? [el("small", "", `+${c.requests.length - 1}`)] : []))), cell(1, el("div", "", face(c.customer), el("span", "", c.customer))), cell(2, agentTile(c.agent)), cell(3, verdict(v)), why, cell(5, day(c.checked_at)), cell(6, cents(v.state === "charge" ? shop.state.price : 0)));
   tr.lastChild.classList.toggle("none", v.state !== "charge");
-  
   tr.children[5].dataset.tip = `Checked ${when(c.checked_at)}`;
   tr.dataset.share = shareOf(v);
   tr.onclick = (e) => { if (e.target !== open) open.click(); };
@@ -198,9 +196,9 @@ async function charges() {
   search.oninput = draw;
   draw();
   const go = withIcon("alert", button("review", () => { filter = "wrong"; cause = ""; draw(); bar.scrollIntoView({ block: "start", behavior: calm.matches ? "instant" : "smooth" }); }, el("b", "", cents(wrong * state.price)), "to review", icon("down")));
-  screen.replaceChildren(
+  screen.replaceChildren(heading("Charges", `What Fernhollow Health pays for AI support, ${month} ${new Date(chat(list[0].key).checked_at).getFullYear()}`),
     el("section", "band",
-      el("div", "bill", el("div", "", el("h1", "", `${month} bill for AI support`), el("p", "", total, hint("If every chat was charged", el("s", "", cents(list.length * state.price))))),
+      el("div", "bill", el("div", "", el("h2", "", "Bill so far"), el("p", "", total, hint("If every chat was charged", el("s", "", cents(list.length * state.price))))),
         // The checker missed its own limit on these chats, so the page says so next to the total.
         el("div", "miss", ...(wrong ? [go] : []), el("p", "", `When scored, ${tested.wrong.length} of ${tested.charged} charges were wrong: ${(100 * tested.wrong.length / tested.charged).toFixed(1)}%, over the ${tested.limit * 100}% limit.`))),
       money),
@@ -225,7 +223,7 @@ const fields = (o) => Object.entries(o).map(([k, v]) => `${words(k)}: ${typeof v
 function said(t) {
   if (t.who === "action") return fields(t.input);
   const data = parsed(t.text);
-  if (t.who !== "result") return (data?.message ?? t.text).replaceAll("**", "");
+  if (t.who !== "result") return (data?.message ?? t.text).replaceAll("[hidden]", "••••••••");
   if (Array.isArray(data) && data.length && data.every((x) => x && typeof x === "object")) return data.map(fields).join("\n\n");
   return data && typeof data === "object" && !Array.isArray(data) ? fields(data) : t.text;
 }
@@ -259,10 +257,20 @@ async function detail(key) {
   const gap = (p) => { const d = el("div", "gap", icon(ruleIcon(ruleOf(p).text)), el("span", "", "Missing step: ", el("b", "", nameOf(p)))); d.dataset.gap = p.id; return d; };
   const step = (a) => {
     const result = answers.get(a), look = LOOKUP.test(a.name), failed = result && (result.error || (!look && result.text === "No"));
-    return el("div", `step ${look ? "look" : failed ? "failed" : "change"}`, el("header", "", icon(actionIcon(a.name)), el("b", "", sentence(words(a.name))), ...(look ? [] : [el("em", "", failed ? "Failed" : "Changed")])), part("in", a), ...(result ? [part("out", result)] : []));
+    return el("div", `step ${look ? "look" : failed ? "failed" : "change"}`, el("header", "", icon(actionIcon(a.name)), el("b", "", sentence(words(a.name))), ...(look ? [] : [el("em", "", failed ? "Failed" : "Changed")])), part("in", a), ...(result ? [part("res", result)] : []));
   };
   const shownTurns = turns.filter((t) => t.who !== "result");
-  const text = el("div", "scroll chat", ...shownTurns.flatMap((t) => [...before(t.n).map(gap), t.who === "action" ? step(t) : el("div", `say ${t.who}`, t.who === "customer" ? tipped(c.customer, tile("person", "you")) : agentTile(c.agent), part("bubble", t))]));
+  // People send a few short messages in a row, so each one gets its own bubble.
+  const talk = (t, i) => {
+    const mine = t.who === "customer", d = el("div", "msgs", ...(shownTurns.findIndex((x) => x.who === t.who) !== i ? [] : [el("span", "by2", mine ? c.customer : "AI agent")]), ...(mine ? said(t).split("\n") : [said(t)]).map((m) => {
+      const b = el("div", "bubble", el("div", "txt", m)), long = m.length > 300 || m.split("\n").length > 7;
+      if (long) { b.classList.add("long"); const more = button("text", () => { more.textContent = b.classList.toggle("long") ? "Show more" : "Show less"; }, "Show more"); b.append(more); }
+      return b;
+    }));
+    d.dataset.n = t.n;
+    return el("div", `say ${t.who}`, mine ? face(c.customer) : tipped(c.agent, el("i", `tile agent ${c.agent.slice(-1).toLowerCase()}`, icon("agent"))), d);
+  };
+  const text = el("div", "scroll chat", ...shownTurns.flatMap((t, i) => [...before(t.n).map(gap), t.who === "action" ? step(t) : talk(t, i)]));
   text.tabIndex = 0; text.setAttribute("role", "region"); text.setAttribute("aria-label", "Transcript");
   const move = (d) => {
     const card = text.closest(".card"), r = card.getBoundingClientRect();
@@ -270,11 +278,13 @@ async function detail(key) {
     if (r.bottom < 200 || r.top > innerHeight - 200) card.scrollIntoView({ block: "center" });
     text.scrollBy({ top: d.getBoundingClientRect().top - text.getBoundingClientRect().top - 72, behavior: calm.matches ? "instant" : "smooth" });
   };
-  const clear = () => { for (const d of text.querySelectorAll(".now")) { d.classList.remove("now"); const box = d.querySelector(".txt"); if (box) box.textContent = box.textContent; } };
+  const clear = () => { for (const d of text.querySelectorAll(".now")) { d.classList.remove("now"); for (const box of d.querySelectorAll(".txt")) box.textContent = box.textContent; } };
   const show = (n, left = "", quote = "") => {
     clear();
-    const d = text.querySelector(`[data-n="${n}"]`), box = d.querySelector(".txt");
-    d.classList.add("now"); if (left || quote) box.replaceChildren(...marked(proving(box.textContent, left, quote)));
+    const d = text.querySelector(`[data-n="${n}"]`), boxes = [...d.querySelectorAll(".txt")], proof = boxes.map((b) => proving(b.textContent, left, quote)), exact = proof.some((p) => p.length > 1);
+    d.classList.add("now"); d.querySelector(".long button")?.click();
+    // With several messages in a row, only the one that holds the figure is marked.
+    if (left || quote) boxes.forEach((box, i) => { if (!exact || proof[i].length > 1) box.replaceChildren(...marked(proof[i])); });
     move(d);
   };
   const showGap = (id) => { clear(); const d = text.querySelector(`[data-gap="${id}"]`); if (d) { d.classList.add("now"); move(d); } };
@@ -311,7 +321,7 @@ async function detail(key) {
 
   const again = () => detail(key), decide = (answer) => async () => { if (await change("decide", { key, answer })) again(); };
   const sent = pay.sent.includes(key), bad = isWrong(v), foot = [];
-  if (v.state === "charge" && !sent) foot.push(Object.assign(withIcon("send", job("go", "Send to Stripe", `/stripe/send/${key}`, again)), { disabled: !pay.connected }), ...(pay.connected ? [] : [link("#connections", "", "Connect Stripe first")]));
+  if (v.state === "charge" && !sent && !pay.recorded) foot.push(Object.assign(withIcon("send", job("go", "Send to Stripe", `/stripe/send/${key}`, again)), { disabled: !pay.connected }), ...(pay.connected ? [] : [link("#connections", "", "Connect Stripe first")]));
   if (v.state !== "charge" && sent && pay.connected) foot.push(withIcon("undo", job("go", "Take off the Stripe bill", `/stripe/send/${key}`, again)));
   if (v.state === "ask") foot.push(button("go", async () => { if (await change("flag", key)) again(); }, icon("flag"), flagged ? "Remove flag" : "Flag for review"), ...(flagged ? [el("span", "soft", "Flagged for review")] : []));
   if (v.state !== "skip") foot.push(button(bad ? "go" : "", decide("skip"), icon("cross"), "Change to not earned"));
@@ -329,7 +339,7 @@ async function detail(key) {
     withIcon("left", link("#charges", "back", "Charges")),
     el("div", `title ${bad ? "wrongly" : STATES[v.state][0]}`, el("i", "seal", icon(bad ? "alert" : STATES[v.state][2])), el("div", "", el("h1", "", mainRequest(key)),
       el("p", "", verdict(v), el("span", "", bad ? "Every rule was kept, but this chat was not solved." : v.why), ...(right || v.state === "ask" || bad ? [] : [el("span", "", "This one was solved, so it should be charged.")])),
-      el("p", "by", hint("Chat number", el("span", "", `#${key}`)), hint("Customer", el("span", "", icon("person"), c.customer)), el("span", "", agentTile(c.agent), "AI agent"), hint("Checked", el("span", "", icon("clock"), when(c.checked_at))))), el("div", "acts", ...foot)),
+      el("p", "by", hint("Chat number", el("span", "", `#${key}`)), hint("Customer", el("span", "", face(c.customer), c.customer)), el("span", "", agentTile(c.agent), "AI agent"), hint("Checked", el("span", "", icon("clock"), when(c.checked_at))))), el("div", "acts", ...foot)),
     path,
     el("div", "detail",
       el("section", "card", el("header", "", withIcon("bubble", el("h2", "", "Chat")), strip), text),
@@ -357,7 +367,7 @@ async function rules(said = "") {
     // The bars stay on the page while limits change, so a share is seen to grow or shrink.
     if (!side.querySelector(".live")) side.replaceChildren(title, el("div", "live", ...[["Now", before], ["After", before]].map(([name, l]) => { const bar = split(); bar.set(l); return el("div", "", el("p", "", name, el("b", "total")), bar); })), el("div", "tail"));
     const bars = side.querySelectorAll(".split-bar"), totals = side.querySelectorAll(".total");
-    side.querySelector(".live").classList.toggle("same", same);
+    side.querySelector(".live").classList.toggle("same", same); side.querySelectorAll(".live p")[1].firstChild.data = same ? "Now" : "After";
     setTimeout(() => bars[1].set(now), 20);
     totals[0].textContent = worth(before); totals[1].textContent = worth(now);
     const tail = side.querySelector(".tail");
@@ -398,7 +408,7 @@ async function rules(said = "") {
     more.append(withIcon("quote", el("p", "quote", r.quote)), ...(shop.varied[r.id] ? [el("p", "note", `${plural(shop.varied[r.id], "chat")} came with another limit, which still applies to it unless you change this one.`)] : []), el("div", "row", el("span", "soft", "When broken"), pick));
     return el("li", "rule", el("div", "line", tile(ruleIcon(r.text)), text, el("span", "marks", ...(stopped ? [tipped(`${plural(stopped, "charge")} blocked by this rule`, el("span", "count", icon("cross"), String(stopped)))] : []), tipped(`Last verified ${when(shop.verified[r.id])}`, el("span", "time", icon("clock")))), open), more);
   });
-  screen.replaceChildren(el("div", "head", el("h1", "", "Rules"), el("span", "soft", `${shop.rules.length} rules from the company's policy`)), el("div", "split", el("ul", "card", ...list), side));
+  screen.replaceChildren(heading("Rules", `${shop.rules.length} rules from Fernhollow Health's own policy decide what is billed`), el("div", "split", el("ul", "card", ...list), side));
   changed();
 }
 
@@ -413,16 +423,18 @@ function flow(on) {
 async function connections() {
   const pay = await ask("/stripe"), due = pay.sent.length * (pay.price ?? 0), total = el("dd", "", "Not connected");
   const waiting = [pay.add && `${plural(pay.add, "charge")} to send`, pay.remove && `${plural(pay.remove, "charge")} to take off`].filter(Boolean).join(", ");
-  const facts = [["plug", "Status", pay.connected ? sign(["earned", "Connected", "check"]) : "Not connected"], ["clock", "Last sync", when(pay.synced)]].map(([pic, k, t]) => [withIcon(pic, el("dt", "", k)), el("dd", "", t)]);
+  const facts = [["plug", "Status", pay.connected ? sign(["earned", "Connected", "check"]) : pay.recorded ? "Recorded run" : "Not connected"], ["clock", "Last sync", when(pay.synced)]].map(([pic, k, t]) => [withIcon(pic, el("dt", "", k)), el("dd", "", t)]);
   const card = el("section", "card", el("header", "", withIcon("card", el("h2", "", "Stripe")), el("span", "badge", "Test mode")),
     el("dl", "", ...facts.flat(), withIcon("money", el("dt", "", "Stripe total")), total, ...(waiting ? [withIcon("send", el("dt", "", "Waiting")), el("dd", "", waiting)] : [])),
-    el("div", "foot", ...(pay.connected
+    el("div", "foot", ...(pay.recorded ? [el("span", "soft", "Saved from a real run in a Stripe sandbox. Nothing is sent from this demo.")] : pay.connected
       ? [...(waiting ? [job("go", "Send to Stripe", "/stripe/send", connections)] : []), job("", "Disconnect", "/stripe/disconnect", connections), Object.assign(withIcon("out", link(pay.link, "go2", "Open in Stripe")), { target: "_blank", rel: "noopener" })]
       : [Object.assign(job("go", "Connect", "/stripe/connect", connections), { disabled: !pay.hasKey }), ...(pay.hasKey ? [] : [el("span", "soft", pay.problem || "Add a Stripe test key to the .env file first.")])])));
   const log = pay.log.length
     ? el("table", "", el("thead", "", el("tr", "", ...[["Status", "e-st"], ["Request"], ["Time", "e-time"], ["Amount", "num e-sum"]].map(([t, cls]) => el("th", cls, t)))), el("tbody", "", ...pay.log.map((e) => el("tr", "", el("td", "", el("div", "row", tile(e.change === "added" ? "send" : "undo", e.change === "added" ? "sent" : "off"), e.change === "added" ? "Sent" : "Taken off")), el("td", "", link(`#chat/${e.key}`, "", mainRequest(e.key))), hint(when(e.at), el("td", "", day(e.at))), el("td", "num", `${e.change === "added" ? "" : "-"}${cents(pay.price)}`)))))
     : el("p", "empty soft", "No usage events yet.");
-  screen.replaceChildren(el("div", "head", el("h1", "", "Connections")), flow(pay.connected), el("div", "wide2", card, el("section", "log", el("h2", "", "Recent usage events"), el("div", "card", log))));
+  screen.replaceChildren(heading("Connections", "Where chats come from and where charges go"), flow(pay.connected || pay.recorded), el("div", "wide2", card, el("section", "log", el("h2", "", "Recent usage events"), el("div", "card", log))));
+  const show = (bill, same) => total.replaceChildren(el("span", "mono", cents(bill)), ` ${same ? `across ${plural(pay.sent.length, "charge")}` : `so far, ${cents(due)} sent`}`);
+  if (pay.recorded) return show(pay.bill, true);
   if (!pay.connected) return;
   // Stripe adds up usage a little after it arrives, so its own total is asked for until it agrees.
   total.textContent = "Asking Stripe";
@@ -430,7 +442,7 @@ async function connections() {
     const { bill } = await ask("/stripe/bill").catch(() => ({}));
     if (bill !== undefined) {
       const same = Math.abs(bill - due) < 0.005;
-      total.replaceChildren(el("span", "mono", cents(bill)), ` ${same ? `across ${plural(pay.sent.length, "charge")}` : `so far, ${cents(due)} sent`}`);
+      show(bill, same);
       if (same) return;
     }
     await new Promise((r) => setTimeout(r, 3000));
@@ -448,9 +460,12 @@ async function settings() {
   const done = el("span", "soft"), wait = el("select", "", ...shop.waits.map((t) => new Option(t, t, false, t === shop.state.wait)));
   wait.onchange = async () => { if (await change("wait", wait.value)) done.textContent = "Saved."; };
   err.setAttribute("role", "status"); done.setAttribute("role", "status");
-  screen.replaceChildren(el("div", "head", el("h1", "", "Settings")), el("div", "narrow card",
-    el("label", "", withIcon("tag", el("b", "", "Price per solved chat")), price, err), el("label", "", withIcon("clock", el("b", "", "Check a chat after no reply for")), wait, done),
-    el("div", "about", withIcon("records", el("b", "", "Sample data")), el("p", "", link(from, "", name), ` by ${authors}, `, link(licence_link, "", licence), ". The customers are simulated. Passwords were removed, names were made readable, and EarnedFee's proof was added."))));
+  const row = (pic, name, about, ...kids) => el("div", "set", tile(pic), el("div", "", el("h3", "", name), el("p", "soft", about)), el("div", "row", ...kids));
+  price.setAttribute("aria-label", "Price per solved chat"); wait.setAttribute("aria-label", "Check a chat after no reply for");
+  screen.replaceChildren(heading("Settings", "How Fernhollow Health is billed for AI support"), el("section", "card sets",
+    row("tag", "Price per solved chat", "Charged once for each chat that earned it.", price, err),
+    row("clock", "Check a chat after no reply for", "A chat is checked once the customer has gone quiet.", wait, done),
+    row("records", "Sample data", "Fernhollow Health and its customers are made up.", el("p", "", "Adapted from ", link(from, "", name), ` by ${authors}, `, link(licence_link, "", licence), ". The customers are simulated. Their messages were reworded to read like live chat and their names changed. The AI agents' replies, actions and records are the originals, apart from short questions added to split up long messages. Passwords were removed and EarnedFee's proof was added."))));
 }
 
 /* Hover labels: one box that follows the pointer or the keyboard to anything with a label */

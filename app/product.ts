@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { amount, decide, holds, type Finding, type Proof } from "../src/engine.ts";
 import type { Mode, Rule } from "../src/rules.ts";
 import type { Turn } from "../src/types.ts";
+import sample from "./sample.json" with { type: "json" };
 
 export type Edits = Record<string, { mode: Mode; limit: number | null }>;
 export type State = { rules: Edits; price: number; wait: string; decided: Record<string, "charge" | "skip">; flagged: string[] };
@@ -9,7 +9,7 @@ export type State = { rules: Edits; price: number; wait: string; decided: Record
 // Each chat keeps the limits of the rulebook it was handled under. "of" is the company's rule it is a version of.
 type Version = Pick<Rule, "id" | "limit" | "check_first" | "mode"> & { of: string; quote?: string };
 type Sample = { source: Record<string, string>; rules: Rule[]; chats: { key: string; customer: string; agent: string; checked_at: string; solved: boolean; turns: Turn[]; found: Finding; rules: Version[] }[] };
-export const { source, rules, chats }: Sample = JSON.parse(readFileSync("app/sample.json", "utf8"));
+export const { source, rules, chats }: Sample = sample as any;
 
 // Chats handled under another version of a rule, counted so the page can say so.
 export const varied = Object.fromEntries(rules.map((r) => [r.id, chats.filter((c) => c.rules.some((v) => v.of === r.id && v.limit !== r.limit)).length]));
@@ -57,6 +57,8 @@ export const tested = { charged: first.filter((v) => v.charged).length, wrong: f
 // The last time a check found each rule in a chat.
 const used = judge(start());
 export const verified = Object.fromEntries(rules.map((r) => [r.id, chats.filter((_, i) => used[i].proof.some((p) => p.id === r.id)).map((c) => c.checked_at).sort().at(-1) ?? null]));
+
+export const page = (state: State) => ({ state, rules, waits: WAITS, source, tested, varied, verified, chats: chats.map((c) => ({ key: c.key, customer: c.customer, agent: c.agent, checked_at: c.checked_at, requests: c.found.requests, solved: c.solved })) });
 
 // Each change names the one thing a person did, so a stale page cannot overwrite the rest.
 export function change(s: State, { type, value }: { type: string; value: any }): State {

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { change, chats, fresh, judge, rules as pack, source, tested, validEdits, varied, verified, WAITS, type State } from "./product.ts";
+import { change, chats, fresh, judge, page, validEdits, type State } from "./product.ts";
 import { stripe } from "./stripe.ts";
 
 const PORT = Number(process.env.PORT ?? 4310);
@@ -19,13 +19,13 @@ const billing = stripe(process.env.STRIPE ?? "data/insurer-stripe.json");
 const earned = () => judge(state().rules).filter((v) => (state().decided[v.key] ?? v.state) === "charge").map((v) => v.key);
 const JOBS: Record<string, () => Promise<unknown>> = {
   "/stripe": async () => billing.status(earned()),
-  "/stripe/connect": async () => { await billing.connect("Health insurer", state().price); return billing.status(earned()); },
+  "/stripe/connect": async () => { await billing.connect("Fernhollow Health", state().price); return billing.status(earned()); },
   "/stripe/send": async () => { await billing.send(earned); return billing.status(earned()); },
   "/stripe/disconnect": async () => { await billing.disconnect(); return billing.status(earned()); },
   "/stripe/bill": async () => ({ bill: await billing.bill() }),
 };
 
-const FILES: Record<string, string> = { "/": "index.html", "/style.css": "style.css", "/app.js": "app.js", "/icons.js": "icons.js" };
+const FILES: Record<string, string> = { "/": "index.html", "/style.css": "style.css", "/app.js": "app.js", "/icons.js": "icons.js", "/ask.js": "ask.js" };
 const TYPES: Record<string, string> = { html: "text/html", css: "text/css", js: "text/javascript" };
 
 createServer((req, res) => {
@@ -35,7 +35,7 @@ createServer((req, res) => {
   const url = req.url!, file = FILES[url];
   if (req.method === "GET") {
     if (file) return res.writeHead(200, { "Content-Type": `${TYPES[file.split(".")[1]]}; charset=utf-8` }).end(readFileSync(`app/${file}`));
-    if (url === "/product") return json({ state: state(), rules: pack, waits: WAITS, source, tested, varied, verified, chats: chats.map((c) => ({ key: c.key, customer: c.customer, agent: c.agent, checked_at: c.checked_at, requests: c.found.requests, solved: c.solved })) });
+    if (url === "/product") return json(page(state()));
     const chat = chats.find((c) => url === `/chat/${c.key}`);
     if (chat) return json(chat.turns);
   }
