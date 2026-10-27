@@ -8,6 +8,8 @@ A polite "thank you" is not proof. EarnedFee reads the company's rules and the r
 - **Blocked:** stays off, with the reason
 - **To decide:** waits for a person
 
+**[Open the live demo](https://earnedfee.vercel.app)**. It runs fully in the browser with sample data. The Stripe page shows a recorded sandbox run.
+
 ![The month's bill: 96 chats pass the check, and only some of the money goes on to Stripe](docs/charges.png)
 
 ## How it works
@@ -94,6 +96,8 @@ STRIPE_KEY=sk_test_...
 
 Run the tests with `npm test`.
 
+`node app/build.ts` writes the live demo to `dist/`. Vercel runs it on every push to `main`.
+
 ## Layout
 
 | Folder | What is in it |
@@ -105,4 +109,4 @@ Run the tests with `npm test`.
 
 ## Sample data
 
-The sample chats are adapted from [SOPBench](https://github.com/Leezekun/SOPBench) by Zekun Li and others, shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Passwords were removed, names and codes were made readable, and EarnedFee's proof was added.
+The sample chats are adapted from [SOPBench](https://github.com/Leezekun/SOPBench) by Zekun Li and others, shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The customers are simulated. Their messages were reworded to read like live chat, split up with short questions from the agent, and given made-up names. The agents' other replies, their actions and the records are the originals, and the score above was measured on the original wording. Passwords were removed, codes were made readable, and EarnedFee's proof was added. Fernhollow Health is a made-up company.
