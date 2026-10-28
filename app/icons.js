@@ -45,6 +45,6 @@ export function icon(name) {
 }
 const first = (text, pairs, other) => pairs.find(([pattern]) => pattern.test(text.toLowerCase()))?.[1] ?? other;
 export const requestIcon = (text) => first(text, [[/appeal/, "scales"], [/reactivat/, "power"], [/appointment|schedule/, "calendar"], [/claim/, "paper"], [/provider/, "clinic"], [/policy|coverage/, "shield"]], "bubble");
-export const ruleIcon = (text) => first(text, [[/signed in/, "lock"], [/account/, "person"], [/income/, "percent"], [/within \{limit\}/, "clock"], [/appointment/, "calendar"], [/claim must be under/, "money"], [/stay within/, "stack"], [/appealed/, "scales"], [/pending/, "paper"], [/reactivated/, "power"], [/provider/, "clinic"]], "shield");
+export const ruleIcon = (text) => first(text, [[/first asked/, "undo"], [/asked for every/, "alert"], [/signed in/, "lock"], [/account/, "person"], [/income/, "percent"], [/within \{limit\}/, "clock"], [/appointment/, "calendar"], [/claim must be under/, "money"], [/stay within/, "stack"], [/appealed/, "scales"], [/pending/, "paper"], [/reactivated/, "power"], [/provider/, "clinic"]], "shield");
 export const LOOKUP = /^(sign_|check_|get|list|find|search|calculate|internal_)/;
 export const actionIcon = (name) => (name === "sign_in" ? "lock" : LOOKUP.test(name) ? "search" : requestIcon(name.replaceAll("_", " ")) === "bubble" ? "pencil" : requestIcon(name.replaceAll("_", " ")));

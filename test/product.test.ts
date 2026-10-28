@@ -41,9 +41,10 @@ test("a new limit is worked out from the numbers already found", () => {
   assert.equal(result(f({ left: "", compare: "none", right: "" }), 200), "cannot_tell");
 });
 
-test("the page reports the same result as the scored test", () => {
+test("39 of the 96 chats are charged, and 3 of those were not solved", () => {
   assert.equal(p.chats.length, 96);
-  assert.deepEqual([p.tested.charged, p.tested.wrong.length], [47, 11]);
+  const charged = p.judge(p.start()).flatMap((v, i) => (v.state === "charge" ? [p.chats[i]] : []));
+  assert.deepEqual([charged.length, charged.filter((c) => !c.solved).length], [39, 3]);
 });
 
 test("a chat keeps its own rulebook's limit until the company changes that rule", () => {

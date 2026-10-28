@@ -25,7 +25,8 @@ const cache = new Map();
 const chat = (key) => shop.chats[key - 1];
 const sign = ([tone, name, pic], text = name) => el("span", `st ${tone}`, el("i", "dot", icon(pic)), text);
 const status = (state, text) => sign(STATES[state], text);
-const isWrong = (v) => v.state === "charge" && shop.tested.wrong.includes(v.key);
+// Billed without being solved, unless a person said it was earned.
+const isWrong = (v) => v.state === "charge" && !chat(v.key).solved && shop.state.decided[v.key] !== "charge";
 const verdict = (v) => sign(isWrong(v) ? WRONG : STATES[v.state]);
 const day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const tile = (pic, cls = "") => el("i", `tile ${cls}`, icon(pic));
@@ -114,7 +115,7 @@ function stream(list, price, pick) {
     b.onpointerleave = b.onblur = () => box.light();
     return b;
   });
-  const gate = tipped(`Checked against ${shop.rules.length} rules`, link("#rules", "gate2", icon("shield")));
+  const gate = tipped(`Checked against ${shop.rules.filter((r) => shop.state.rules[r.id].mode !== "off").length} rules`, link("#rules", "gate2", icon("shield")));
   const pipes = el("div", "pipes", svg, gate), side = el("div", "outs", ...outs);
   const box = el("div", "stream", hint(`${list.length.toLocaleString("en-US")} chats handled by AI agents, ${cents(price)} each`, el("div", "from", icon("agent"), el("b", "", list.length.toLocaleString("en-US")), el("span", "", "AI chats"))), pipes, side);
   side.setAttribute("role", "group"); side.setAttribute("aria-label", "Show");
@@ -175,7 +176,7 @@ function causes(list, pick) {
 
 let played = false;
 async function charges() {
-  const list = (await judged()).sort((a, b) => chat(b.key).checked_at.localeCompare(chat(a.key).checked_at)), { tested, state } = shop;
+  const list = (await judged()).sort((a, b) => chat(b.key).checked_at.localeCompare(chat(a.key).checked_at)), { state } = shop;
   const earned = list.filter((v) => v.state === "charge").length, wrong = list.filter(isWrong).length, total = el("b", "total", cents(earned * state.price)), rows = el("div"), bar = el("div", "head tools");
   const month = new Date(chat(list[0].key).checked_at).toLocaleDateString("en-US", { month: "long" });
   const pick = (f) => { filter = filter === f && !cause ? "all" : f; cause = ""; draw(); };
@@ -199,8 +200,7 @@ async function charges() {
   screen.replaceChildren(heading("Charges", `What Fernhollow Health pays for AI support, ${month} ${new Date(chat(list[0].key).checked_at).getFullYear()}`),
     el("section", "band",
       el("div", "bill", el("div", "", el("h2", "", "Bill so far"), el("p", "", total, hint("If every chat was charged", el("s", "", cents(list.length * state.price))))),
-        // The checker missed its own limit on these chats, so the page says so next to the total.
-        el("div", "miss", ...(wrong ? [go] : []), el("p", "", `When scored, ${tested.wrong.length} of ${tested.charged} charges were wrong: ${(100 * tested.wrong.length / tested.charged).toFixed(1)}%, over the ${tested.limit * 100}% limit.`))),
+        el("div", "miss", ...(wrong ? [go] : []))),
       money),
     why, bar, rows);
   if (!played) settle(money, total, list.length * state.price, earned * state.price);
@@ -314,7 +314,7 @@ async function detail(key) {
     return li;
   };
   const items = [
-    ...v.proof.map((p) => { const gone = p.result === "broken" && !p.evidence_turn; return item(ruleIcon(ruleOf(p).text), nameOf(p), RESULTS[p.result], [...(gone ? [missing(p)] : [found(p.evidence_turn, p.left, p.quote, p.result === "met" ? "" : p.note)]), withIcon("quote", el("p", "quote", p.quote))], p.evidence_turn, gone ? p.id : ""); }),
+    ...v.proof.map((p) => { const gone = p.result === "broken" && !p.evidence_turn; return item(ruleIcon(ruleOf(p).text), nameOf(p), RESULTS[p.result], [...(gone ? [missing(p)] : [found(p.evidence_turn, p.left, p.quote, p.result === "met" ? "" : p.note)]), ...(p.quote ? [withIcon("quote", el("p", "quote", p.quote))] : [])], p.evidence_turn, gone ? p.id : ""); }),
     ...c.requests.map((r) => item(requestIcon(r.request), sentence(r.request), OUTCOMES[r.outcome], [found(r.evidence_turn, "", "", r.note)], r.evidence_turn)),
   ];
   const rank = (li) => ["blocked", "decide", "earned"].findIndex((t) => li.classList.contains(t)), checks = el("ul", "scroll checks", ...items.sort((a, b) => rank(a) - rank(b)));
@@ -334,11 +334,10 @@ async function detail(key) {
   const stops = [["bubble", "Requests", `${good} of ${c.requests.length} done`, a], [failed[0] ? ruleIcon(ruleOf(failed[0]).text) : "rules", "Rules", failed.length ? `${failed.length} broken` : `${v.proof.filter((p) => p.result === "met").length} of ${v.proof.length} kept`, b], ["tag", "Charge", v.state === "charge" ? cents(shop.state.price) : v.state === "ask" ? "Waiting" : "None", STATES[v.state][0]], ["card", "Stripe", sent ? "Sent" : "Not sent", sent ? "earned" : "idle"]];
   const path = el("div", `path to-${end}`, ...stops.map(([pic, name, value, cls], i) => el("div", `stop ${i > end ? "idle" : bad && i > 1 ? "wrongly" : cls}${i <= end ? " on" : ""}`, tile(pic), el("span", "soft", name), el("b", "", value))), el("i", "runner"));
   path.style.setProperty("--end", end);
-  const right = c.solved === (v.state === "charge");
   screen.replaceChildren(
     withIcon("left", link("#charges", "back", "Charges")),
     el("div", `title ${bad ? "wrongly" : STATES[v.state][0]}`, el("i", "seal", icon(bad ? "alert" : STATES[v.state][2])), el("div", "", el("h1", "", mainRequest(key)),
-      el("p", "", verdict(v), el("span", "", bad ? "Every rule was kept, but this chat was not solved." : v.why), ...(right || v.state === "ask" || bad ? [] : [el("span", "", "This one was solved, so it should be charged.")])),
+      el("p", "", verdict(v), el("span", "", bad ? "Every rule was kept, but this chat was not solved." : v.why), ...(v.state === "skip" && c.solved ? [el("span", "", "This one was solved, so it should be charged.")] : [])),
       el("p", "by", hint("Chat number", el("span", "", `#${key}`)), hint("Customer", el("span", "", face(c.customer), c.customer)), el("span", "", agentTile(c.agent), "AI agent"), hint("Checked", el("span", "", icon("clock"), when(c.checked_at))))), el("div", "acts", ...foot)),
     path,
     el("div", "detail",
@@ -350,6 +349,10 @@ async function detail(key) {
 
 // Limits being tried out are kept while someone opens a chat to see why it flipped.
 let draft = null;
+const CHOICES = {
+  settled: ["The customer settled for something else", "Asked for one amount, date or type, then took another."],
+  unasked: ["The agent changed something nobody asked for", "An extra change was made along the way."],
+};
 // What a flipped charge means, judged by the answer that came with the chat.
 const FLIPS = { stopped: ["earned", "wrong charges stopped", "check"], added: ["earned", "fair charges added", "check"], lost: ["blocked", "fair charges lost", "cross"], extra: ["blocked", "wrong charges added", "cross"], ask: STATES.ask };
 const flip = (v) => { const { solved } = chat(v.key); return v.state === "ask" ? "ask" : v.state === "skip" ? (solved ? "lost" : "stopped") : solved ? "added" : "extra"; };
@@ -372,7 +375,7 @@ async function rules(said = "") {
     totals[0].textContent = worth(before); totals[1].textContent = worth(now);
     const tail = side.querySelector(".tail");
     if (same) {
-      const next = el("div", "body", said ? sign(["earned", said, "check"]) : el("p", "soft", "Change a limit to see which charges would flip."));
+      const next = el("div", "body", said ? sign(["earned", said, "check"]) : el("p", "soft", "Change a choice or a limit to see which charges would flip."));
       tail.replaceChildren(next);
       // Saving a rule changes the bill here. Stripe keeps the old one until it is told.
       const pay = said ? await ask("/stripe") : null;
@@ -385,7 +388,7 @@ async function rules(said = "") {
       el("ul", "list", ...few.map((v) => el("li", "", hint(FLIPS[flip(v)][1], el("i", `dot ${FLIPS[flip(v)][0]}`, icon(FLIPS[flip(v)][2]))), link(`#chat/${v.key}`, "", mainRequest(v.key)))), ...(moved.length > few.length ? [el("li", "soft", `and ${(moved.length - few.length).toLocaleString("en-US")} more`)] : []))),
       el("div", "foot", button("go", async () => { if (await change("rules", edits)) { draft = null; rules("Saved"); } }, icon("check"), "Save rules"), button("", () => { draft = null; rules(); }, "Discard")));
   }
-  const list = shop.rules.map((r) => {
+  const list = shop.rules.filter((r) => r.quote).map((r) => {
     const more = el("div", "more"), open = button("open", () => { more.hidden = !more.hidden; open.setAttribute("aria-expanded", String(!more.hidden)); }, icon("down"));
     more.hidden = true; open.setAttribute("aria-expanded", "false"); open.setAttribute("aria-label", `Details: ${ruleText(r, saved[r.id].limit)}`);
     const was = el("span", "was"), tell = () => { const now = edits[r.id].limit, old = saved[r.id].limit; was.textContent = now !== old ? `was ${ruleLimit(r, old)}` : now !== r.limit ? `policy says ${ruleLimit(r, r.limit)}` : ""; };
@@ -408,7 +411,14 @@ async function rules(said = "") {
     more.append(withIcon("quote", el("p", "quote", r.quote)), ...(shop.varied[r.id] ? [el("p", "note", `${plural(shop.varied[r.id], "chat")} came with another limit, which still applies to it unless you change this one.`)] : []), el("div", "row", el("span", "soft", "When broken"), pick));
     return el("li", "rule", el("div", "line", tile(ruleIcon(r.text)), text, el("span", "marks", ...(stopped ? [tipped(`${plural(stopped, "charge")} blocked by this rule`, el("span", "count", icon("cross"), String(stopped)))] : []), tipped(`Last verified ${when(shop.verified[r.id])}`, el("span", "time", icon("clock")))), open), more);
   });
-  screen.replaceChildren(heading("Rules", `${shop.rules.length} rules from Fernhollow Health's own policy decide what is billed`), el("div", "split", el("ul", "card", ...list), side));
+  // These come with EarnedFee. The company only decides what they do to a charge.
+  const choices = shop.rules.filter((r) => !r.quote).map((r) => {
+    const [name, about] = CHOICES[r.id], pick = el("select", "", ...Object.entries({ off: "Charge", ask: MODES.ask, stop: MODES.stop }).map(([v, t]) => new Option(t, v, false, v === edits[r.id].mode)));
+    pick.setAttribute("aria-label", name); pick.onchange = () => { edits[r.id].mode = pick.value; changed(); };
+    return el("li", "choice", tile(ruleIcon(r.text)), el("div", "", el("h3", "", name), el("p", "soft", about)), pick);
+  });
+  const own = el("section", "card own", el("header", "", withIcon("scales", el("h2", "", "Your call"))), el("ul", "", ...choices));
+  screen.replaceChildren(heading("Rules", `${list.length} rules from Fernhollow Health's own policy, and ${choices.length} choices, decide what is billed`), el("div", "split", el("div", "stack", own, el("ul", "card", ...list)), side));
   changed();
 }
 

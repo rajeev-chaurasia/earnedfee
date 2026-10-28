@@ -1,8 +1,8 @@
-import { change, chats, fresh, judge, page, validEdits } from "./product.ts";
+import { change, chats, judge, page, restore, validEdits } from "./product.ts";
 import run from "./recorded.json" with { type: "json" };
 
 // Stands in for the server on the public site. Changes last until the tab is closed, so every visitor starts clean.
-const KEY = "earnedfee", state = () => ({ ...fresh(), ...JSON.parse(sessionStorage.getItem(KEY) ?? "{}") });
+const KEY = "earnedfee", state = () => restore(JSON.parse(sessionStorage.getItem(KEY) ?? "{}"));
 
 function answer(path: string, body?: any) {
   if (path === "/product") return page(state());

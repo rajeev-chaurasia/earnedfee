@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { change, chats, fresh, judge, page, validEdits, type State } from "./product.ts";
+import { change, chats, judge, page, restore, validEdits, type State } from "./product.ts";
 import { stripe } from "./stripe.ts";
 
 const PORT = Number(process.env.PORT ?? 4310);
@@ -12,7 +12,7 @@ function saved(path: string) {
 }
 
 const product = saved(process.env.PRODUCT ?? "data/insurer-app.json");
-Object.assign(product.entries, { ...fresh(), ...product.entries });
+Object.assign(product.entries, restore(product.entries));
 const state = () => product.entries as unknown as State;
 
 const billing = stripe(process.env.STRIPE ?? "data/insurer-stripe.json");

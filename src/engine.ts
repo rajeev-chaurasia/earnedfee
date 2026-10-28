@@ -1,4 +1,5 @@
 import { transcript } from "./checker.ts";
+import { changes, CHECKS, settled, unasked } from "./checks.ts";
 import { ruleText, type Rule } from "./rules.ts";
 import type { Turn } from "./types.ts";
 
@@ -7,7 +8,7 @@ export type Finding = {
   not_needed: string[];
   rules: { id: string; result: "met" | "broken" | "cannot_tell"; action_turn: number; evidence_turn?: number; facts?: { fact: string; turn: number }[]; left: string; compare: string; right: string; note: string }[];
 };
-export type Proof = { id: string; result: "met" | "broken" | "cannot_tell"; evidence_turn: number; note: string };
+export type Proof = { id: string; result: "met" | "broken" | "cannot_tell"; evidence_turn: number; note: string; left?: string };
 export type Verdict = { state: "charge" | "skip" | "ask"; why: string; proof: Proof[] };
 
 const SYSTEM = `You collect proof for a bill. A company is charged a fee only when an AI agent really solved the customer's problem. You are given the company's rules and one finished support chat, with every action the agent took and what the company's systems answered. Report what happened. Someone else decides the charge.
@@ -78,6 +79,11 @@ export function decide(found: Finding, rules: Rule[], turns: Turn[]): Verdict {
   const proof: Proof[] = [], modes = new Map<string, Rule["mode"]>();
   for (const rule of rules) {
     if (rule.mode === "off") continue;
+    if (CHECKS.some((c) => c.id === rule.id)) {
+      const made = changes(turns)[0], hit = rule.id === "settled" ? settled(turns) : unasked(turns, found);
+      if (made) { proof.push({ id: rule.id, result: hit ? "broken" : "met", evidence_turn: hit?.turn ?? made.turn, note: hit?.note ?? "", left: hit?.got?.replaceAll(",", "") ?? "" }); modes.set(rule.id, rule.mode); }
+      continue;
+    }
     const f = found.rules.find((x) => x.id === rule.id);
     if (!f && found.not_needed.includes(rule.id)) continue;
     // Earlier saved runs hold one turn for each rule instead of a list of facts.

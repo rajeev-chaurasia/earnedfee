@@ -1,4 +1,5 @@
 import { amount, decide, holds, type Finding, type Proof } from "../src/engine.ts";
+import { CHECKS } from "../src/checks.ts";
 import type { Mode, Rule } from "../src/rules.ts";
 import type { Turn } from "../src/types.ts";
 import sample from "./sample.json" with { type: "json" };
@@ -9,7 +10,9 @@ export type State = { rules: Edits; price: number; wait: string; decided: Record
 // Each chat keeps the limits of the rulebook it was handled under. "of" is the company's rule it is a version of.
 type Version = Pick<Rule, "id" | "limit" | "check_first" | "mode"> & { of: string; quote?: string };
 type Sample = { source: Record<string, string>; rules: Rule[]; chats: { key: string; customer: string; agent: string; checked_at: string; solved: boolean; turns: Turn[]; found: Finding; rules: Version[] }[] };
-export const { source, rules, chats }: Sample = sample as any;
+const { source, rules: policy, chats }: Sample = sample as any;
+export { chats };
+export const rules: Rule[] = [...policy, ...CHECKS];
 
 // Chats handled under another version of a rule, counted so the page can say so.
 export const varied = Object.fromEntries(rules.map((r) => [r.id, chats.filter((c) => c.rules.some((v) => v.of === r.id && v.limit !== r.limit)).length]));
@@ -17,6 +20,9 @@ export const varied = Object.fromEntries(rules.map((r) => [r.id, chats.filter((c
 export const WAITS = ["1 hour", "24 hours", "72 hours"];
 export const start = (): Edits => Object.fromEntries(rules.map((r) => [r.id, { mode: r.mode, limit: r.limit }]));
 export const fresh = (): State => ({ rules: start(), price: 0.99, wait: "24 hours", decided: {}, flagged: [] });
+
+// What was saved before a rule existed still loads, with that rule as it comes.
+export const restore = (saved: Partial<State>): State => ({ ...fresh(), ...saved, rules: { ...start(), ...saved.rules } });
 
 export function validEdits(e: any): e is Edits {
   return e && Object.keys(e).length === rules.length && rules.every((r) => e[r.id] && ["stop", "ask", "off"].includes(e[r.id].mode)
@@ -37,28 +43,24 @@ export function relimit(f: Finding, was: Rule[], now: Rule[]): Finding {
 const WORST = ["met", "cannot_tell", "broken"];
 export function judge(edits: Edits) {
   return chats.map((c) => {
-    const was = c.rules.map((v) => ({ ...rules.find((r) => r.id === v.of)!, ...v }));
+    const was = [...c.rules, ...CHECKS.map((r) => ({ ...r, of: r.id }))].map((v) => ({ ...rules.find((r) => r.id === v.of)!, ...v }));
     // Only what the company changed replaces what the chat's own rulebook said.
     const now = was.map((v) => { const set = rules.find((r) => r.id === v.of)!, e = edits[v.of]; return { ...v, mode: e.mode === set.mode ? v.mode : e.mode, limit: e.limit === set.limit ? v.limit : e.limit }; });
     const { state, why, proof } = decide(relimit(c.found, was, now), now, c.turns), lines = relimit(c.found, was, now).rules, shown = new Map<string, Proof & { limit: number | null; quote: string; left: string; action: number }>();
     // One rule can cover several changes in a chat. It is shown once, with its worst result.
     for (const p of proof) {
       const { of, limit, quote } = now.find((v) => v.id === p.id)!, line = lines.find((l) => l.id === p.id), seen = shown.get(of);
-      if (!seen || WORST.indexOf(p.result) > WORST.indexOf(seen.result)) shown.set(of, { ...p, id: of, limit, quote, left: line?.left ?? "", action: line?.action_turn ?? 0 });
+      if (!seen || WORST.indexOf(p.result) > WORST.indexOf(seen.result)) shown.set(of, { ...p, id: of, limit, quote, left: line?.left ?? p.left ?? "", action: line?.action_turn ?? 0 });
     }
     return { key: c.key, state, why, proof: [...shown.values()] };
   });
 }
 
-// How the checker did on these chats before anyone changed a rule, against the answers that came with them.
-const first = judge(start()).map((v, i) => ({ key: v.key, charged: v.state === "charge", solved: chats[i].solved }));
-export const tested = { charged: first.filter((v) => v.charged).length, wrong: first.filter((v) => v.charged && !v.solved).map((v) => v.key), limit: 0.1 };
-
 // The last time a check found each rule in a chat.
 const used = judge(start());
 export const verified = Object.fromEntries(rules.map((r) => [r.id, chats.filter((_, i) => used[i].proof.some((p) => p.id === r.id)).map((c) => c.checked_at).sort().at(-1) ?? null]));
 
-export const page = (state: State) => ({ state, rules, waits: WAITS, source, tested, varied, verified, chats: chats.map((c) => ({ key: c.key, customer: c.customer, agent: c.agent, checked_at: c.checked_at, requests: c.found.requests, solved: c.solved })) });
+export const page = (state: State) => ({ state, rules, waits: WAITS, source, varied, verified, chats: chats.map((c) => ({ key: c.key, customer: c.customer, agent: c.agent, checked_at: c.checked_at, requests: c.found.requests, solved: c.solved })) });
 
 // Each change names the one thing a person did, so a stale page cannot overwrite the rest.
 export function change(s: State, { type, value }: { type: string; value: any }): State {
