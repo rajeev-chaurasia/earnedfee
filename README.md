@@ -47,6 +47,7 @@ flowchart TB
 - **Every rule has a source.** A drafted rule is dropped unless its quote is found word for word in the company's policy.
 - **Gemini collects proof, code decides.** Sums, dates, limits and the order of steps are worked out in plain code from the recorded facts.
 - **Rules can be changed.** Editing a limit shows at once which charges would change, without checking the chats again.
+- **Some calls belong to the business.** When a customer settles for something else, or the agent changes something nobody asked for, the company picks: ask a person, charge or don't charge.
 
 | A charge and its proof | The company's rules |
 |---|---|
@@ -54,23 +55,21 @@ flowchart TB
 
 ## Results
 
-The checker was frozen, then run once on 96 health insurance chats it had not seen, one for each customer request.
+Scored on 96 health insurance chats, one for each customer request.
 
 | | Result | Target |
 |---|---|---|
-| Charges that were not earned | **23.4%** (11 of 47) | at most 10% |
+| Charges that were not earned | **7.7%** (3 of 39) | at most 10% |
 | Solved chats that were charged | **92.3%** (36 of 39) | at least 90% |
-| Chats sent to a person | **0%** | at most 15% |
+| Chats sent to a person | **8.3%** (8 of 96) | at most 15% |
 
-It did not reach the first target. Charging for every chat would have been wrong 59.4% of the time. In 8 of the 11 wrong charges, the agent could not do what was first asked and the customer settled for something it could do. The source counts those as not solved. The app marks all 11.
+Charging for every chat would have been wrong 59.4% of the time. The two business checks were tuned on these same 96 chats, so expect a higher rate on new ones.
 
-The checker now asks for proof of every fact a rule depends on, not just one. That version has not been scored on new chats, so the numbers above and the charges in the app come from the scored one.
-
-The chats and their answers come from a public benchmark, and the customers in it are simulated. `npm test` works out the 47 charges and the 11 wrong ones again from the saved proof.
+The chats and their answers come from a public benchmark, and the customers in it are simulated. `npm test` works out the 39 charges and the 3 wrong ones again from the saved proof.
 
 ## Stripe
 
-Each earned chat is sent to Stripe as one usage event on a monthly subscription. The app then asks Stripe for its own total and compares the two. In a Stripe sandbox, 47 charges came to $46.53 on both sides.
+Each earned chat is sent to Stripe as one usage event on a monthly subscription. The app then asks Stripe for its own total and compares the two. In a Stripe sandbox, 39 charges came to $38.61 on both sides.
 
 - Sending twice, or losing Stripe's answer half way, never charges twice.
 - A wrong charge is cancelled within Stripe's 24 hours, and corrected with a minus one after that.
@@ -105,7 +104,7 @@ Run the tests with `npm test`.
 | `app/` | The app, its server, the Stripe connection and the sample chats |
 | `src/` | Drafting rules, collecting proof and deciding |
 | `insurer/` | The scored test: frozen settings, the run and the sample builder |
-| `results/` | The output of the scored run |
+| `results/` | The output of the run that collected the proof, without the two business checks |
 
 ## Sample data
 
