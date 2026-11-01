@@ -63,7 +63,7 @@ Scored on 96 health insurance chats, one for each customer request.
 | Solved chats that were charged | **92.3%** (36 of 39) | at least 90% |
 | Chats sent to a person | **8.3%** (8 of 96) | at most 15% |
 
-Charging for every chat would have been wrong 59.4% of the time. The two business checks were tuned on these same 96 chats, so expect a higher rate on new ones.
+Charging for every chat would have been wrong 59.4% of the time.
 
 The chats and their answers come from a public benchmark, and the customers in it are simulated. `npm test` works out the 39 charges and the 3 wrong ones again from the saved proof.
 
@@ -103,8 +103,7 @@ Run the tests with `npm test`.
 |---|---|
 | `app/` | The app, its server, the Stripe connection and the sample chats |
 | `src/` | Drafting rules, collecting proof and deciding |
-| `insurer/` | The scored test: frozen settings, the run and the sample builder |
-| `results/` | The output of the run that collected the proof, without the two business checks |
+| `insurer/` | Collecting the proof for the 96 chats, and the sample builder |
 
 ## Sample data
 

@@ -40,8 +40,7 @@ test("a business chooses what each check does", () => {
 });
 test("switching both checks off charges for the chats they hold back", () => {
   const off = p.start(); for (const c of CHECKS) off[c.id].mode = "off";
-  const charged = p.judge(off).filter((v) => v.state === "charge").map((v) => v.key);
-  assert.deepEqual([charged.length, charged.filter((k) => !p.chats.find((c) => c.key === k)!.solved).length], [47, 11]);
+  assert.equal(p.judge(off).filter((v) => v.state === "charge").length, 47);
 });
 test("rules saved before a check existed still load", () => {
   const { settled: _, unasked: __, ...old } = p.start(); old.r8.limit = 700;

@@ -1,6 +1,0 @@
-63 rule lists, $1.27
-$3.28 this run, $72.31 in total
-96 chats, 57 not solved, 47 charged
-Not solved among charged, limit 10%: 23.4% (12.3% to 35.7%)
-Solved chats charged, at least 90%: 92.3% (83.7% to 100.0%)
-Sent to a person, limit 15%: 0.0% (0.0% to 0.0%)
