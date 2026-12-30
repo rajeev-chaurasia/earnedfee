@@ -4,8 +4,9 @@ import { dirname } from "node:path";
 
 type Sent = { n: number; at: number; on: boolean };
 type Entry = { at: number; key: string; change: "added" | "removed" };
-type Saved = { off?: boolean; synced?: number; log?: Entry[]; run: string; price: number; account: string; customer?: string; meter?: string; cost?: string; subscription?: string; sent: Record<string, Sent> };
-const DAY = 24 * 60 * 60 * 1000;
+type Step = { n: number; at: number; change: "added" | "removed"; cancel?: boolean };
+type Saved = { off?: boolean; synced?: number; log?: Entry[]; run: string; price: number; account: string; customer?: string; meter?: string; cost?: string; subscription?: string; sent: Record<string, Sent>; pending?: Record<string, Step>; tried?: number };
+const HOUR = 60 * 60 * 1000;
 
 export function readKey(path = ".env") {
   const key = existsSync(path) ? readFileSync(path, "utf8").match(/^STRIPE_KEY=(\S+)/m)?.[1] ?? "" : "";
@@ -61,30 +62,64 @@ export function stripe(path: string, { key = readKey, http = fetch, now = Date.n
   // Nothing in Stripe is changed. Charges stop being sent until it is connected again.
   const disconnect = () => queue(async () => { if (saved) { saved.off = true; save(); } });
 
+  const done = (k: string, { n, at, change }: Step) => {
+    const { sent, pending } = saved!;
+    sent[k] = change === "added" ? { n, at, on: true } : { n, at: sent[k].at, on: false };
+    saved!.log!.push({ at: now(), key: k, change });
+    delete pending![k];
+    save();
+  };
+
+  // Saved before it is sent, so a step whose answer was lost is known and finished first.
+  const step = async (k: string, s: Step) => {
+    const id = `${saved!.run}-${k}-${s.n}`;
+    saved!.pending![k] = s; saved!.tried = now(); save();
+    if (s.change === "added") await count(id, 1);
+    else if (s.cancel) await call("POST", "billing/meter_event_adjustments", { type: "cancel", event_name: event(), cancel: { identifier: id } }, `${id}-off`);
+    else await count(`${id}-off`, -1);
+    done(k, s);
+  };
+
+  const all = async (steps: [string, Step][]) => {
+    const left = [...steps];
+    let failed: unknown;
+    await Promise.all(Array.from({ length: 5 }, async () => { for (let s = left.shift(); s && !failed; s = left.shift()) { try { await step(...s); } catch (e) { failed = e; } } }));
+    if (failed) throw failed;
+  };
+
+  // Every charge counted since the meter was made, less those taken back.
+  const total = async () => {
+    const meter = `billing/meters/${saved!.meter}`, minute = 60, { created } = await call("GET", meter);
+    const range = { customer: saved!.customer!, start_time: String(created - created % minute), end_time: String((Math.floor(now() / 1000 / minute) + 1) * minute) };
+    return (await call("GET", `${meter}/event_summaries?${new URLSearchParams(range)}`)).data.reduce((sum: number, row: any) => sum + row.aggregated_value, 0);
+  };
+
+  // Stripe remembers an id for a day. Until then an unanswered step is sent again under the same id.
+  // After that Stripe's own total says how many were counted. Each is worth one, and all go the same way.
+  const finish = async () => {
+    const fresh = ([, s]: [string, Step]) => now() - s.at < 23 * HOUR, open = Object.entries(saved!.pending!);
+    await all(open.filter(fresh));
+    const old = open.filter((o) => !fresh(o));
+    if (!old.length) return;
+    if (now() - saved!.tried! < HOUR) throw new Error("Stripe is still adding up the last charges, so nothing more was sent. Try again in an hour");
+    const change = old[0][1].change, known = Object.values(saved!.sent).filter((s) => s.on).length;
+    const counted = (await total() - known) * (change === "added" ? 1 : -1);
+    if (counted < 0 || counted > old.length) throw new Error("Stripe's total does not match the charges sent, so nothing more was sent");
+    old.slice(0, counted).forEach(([k, s]) => done(k, s));
+    await all(old.slice(counted).map(([k, s]) => [k, { n: s.n + 1, at: now(), change }]));
+  };
+
   const send = (earned: () => string[], only?: string) => queue(async () => {
     if (!ready() || saved!.off) throw new Error("Stripe is not connected");
-    const { sent, run } = saved!, all = todo(earned()), [add, remove] = [all.add, all.remove].map((keys) => keys.filter((k) => !only || k === only));
+    const { sent } = saved!;
     // Connections made before the log was kept start with what they sent.
-    const log = (saved!.log ??= Object.entries(sent).map(([key, s]) => ({ at: s.at, key, change: "added" as const })));
-    const jobs = [
-      ...add.map((k) => async () => {
-        const n = (sent[k]?.n ?? 0) + 1;
-        await count(`${run}-${k}-${n}`, 1);
-        sent[k] = { n, at: now(), on: true };
-        log.push({ at: now(), key: k, change: "added" });
-      }),
-      ...remove.map((k) => async () => {
-        const id = `${run}-${k}-${sent[k].n}`;
-        // Stripe cancels a charge only in its first 24 hours. After that, taking one away corrects the total.
-        if (now() - sent[k].at < DAY - 60 * 60 * 1000) await call("POST", "billing/meter_event_adjustments", { type: "cancel", event_name: event(), cancel: { identifier: id } }, `${id}-off`);
-        else await count(`${id}-off`, -1);
-        sent[k].on = false;
-        log.push({ at: now(), key: k, change: "removed" });
-      }),
-    ];
-    let failed: unknown;
-    await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job && !failed; job = jobs.shift()) { try { await job(); save(); } catch (e) { failed = e; } } }));
-    if (failed) throw failed;
+    saved!.log ??= Object.entries(sent).map(([key, s]) => ({ at: s.at, key, change: "added" as const }));
+    saved!.pending ??= {};
+    await finish();
+    const [add, remove] = Object.values(todo(earned())).map((keys) => keys.filter((k) => !only || k === only));
+    await all(add.map((k) => [k, { n: (sent[k]?.n ?? 0) + 1, at: now(), change: "added" }]));
+    // Stripe cancels a charge only in its first 24 hours. After that, taking one away corrects the total.
+    await all(remove.map((k) => [k, { n: sent[k].n, at: now(), change: "removed", cancel: now() - sent[k].at < 23 * HOUR }]));
     saved!.synced = now(); save();
   });
 
