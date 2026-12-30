@@ -63,7 +63,7 @@ Scored on 96 health insurance chats, one for each customer request.
 | Solved chats that were charged | **92.3%** (36 of 39) | at least 90% |
 | Chats sent to a person | **8.3%** (8 of 96) | at most 15% |
 
-Charging for every chat would have been wrong 59.4% of the time.
+Charging for every chat would have been wrong 59.4% of the time. The two business checks were tuned on these same 96 chats, so expect a higher rate on new ones.
 
 The chats and their answers come from a public benchmark, and the customers in it are simulated. `npm test` works out the 39 charges and the 3 wrong ones again from the saved proof.
 
@@ -71,7 +71,8 @@ The chats and their answers come from a public benchmark, and the customers in i
 
 Each earned chat is sent to Stripe as one usage event on a monthly subscription. The app then asks Stripe for its own total and compares the two. In a Stripe sandbox, 39 charges came to $38.61 on both sides.
 
-- Sending twice, or losing Stripe's answer half way, never charges twice.
+- Each charge has its own ID, so sending it twice within a day counts once.
+- If Stripe's answer is lost for longer than that, EarnedFee checks Stripe's own total before sending again.
 - A wrong charge is cancelled within Stripe's 24 hours, and corrected with a minus one after that.
 - Only test keys are accepted.
 
